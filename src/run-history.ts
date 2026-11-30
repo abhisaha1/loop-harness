@@ -45,11 +45,22 @@ export function openRunHistory(path: string) {
   function start(workflowId: string, version: string, nodeId: string, now = Date.now()) {
     const id = randomUUID();
     db.prepare(`INSERT INTO observed_runs VALUES(?,?,?,?,?,?,NULL,'running',?,NULL,NULL)`).run(
-      id, workflowId, version, 'native', now, now, nodeId,
+      id,
+      workflowId,
+      version,
+      'native',
+      now,
+      now,
+      nodeId,
     );
     return id;
   }
-  function record(runId: string, event: Omit<RunEvent, 'runId'>, status: RunState, nextNode?: string) {
+  function record(
+    runId: string,
+    event: Omit<RunEvent, 'runId'>,
+    status: RunState,
+    nextNode?: string,
+  ) {
     if (event.summary.length > 4000 || event.artifacts.length > 20)
       throw Error('Run event exceeds limits');
     db.exec('BEGIN IMMEDIATE');
@@ -57,12 +68,27 @@ export function openRunHistory(path: string) {
       const row = db.prepare('SELECT state FROM observed_runs WHERE id=?').get(runId);
       if (!row || !['running', 'waiting'].includes(String(row.state)))
         throw Error('Run is not writable');
-      db.prepare('INSERT INTO observed_events(run_id,node_id,state,summary,occurred_at,artifacts) VALUES(?,?,?,?,?,?)')
-        .run(runId, event.nodeId, event.state, event.summary, event.occurredAt, JSON.stringify(event.artifacts));
-      const finished = ['succeeded','failed','blocked','cancelled'].includes(status);
-      db.prepare('UPDATE observed_runs SET state=?,updated_at=?,finished_at=?,current_node=?,blocker=? WHERE id=?')
-        .run(status, event.occurredAt, finished ? event.occurredAt : null,
-          nextNode ?? null, status === 'blocked' ? event.summary.slice(0, 1000) : null, runId);
+      db.prepare(
+        'INSERT INTO observed_events(run_id,node_id,state,summary,occurred_at,artifacts) VALUES(?,?,?,?,?,?)',
+      ).run(
+        runId,
+        event.nodeId,
+        event.state,
+        event.summary,
+        event.occurredAt,
+        JSON.stringify(event.artifacts),
+      );
+      const finished = ['succeeded', 'failed', 'blocked', 'cancelled'].includes(status);
+      db.prepare(
+        'UPDATE observed_runs SET state=?,updated_at=?,finished_at=?,current_node=?,blocker=? WHERE id=?',
+      ).run(
+        status,
+        event.occurredAt,
+        finished ? event.occurredAt : null,
+        nextNode ?? null,
+        status === 'blocked' ? event.summary.slice(0, 1000) : null,
+        runId,
+      );
       db.exec('COMMIT');
     } catch (error) {
       db.exec('ROLLBACK');
@@ -70,10 +96,15 @@ export function openRunHistory(path: string) {
     }
   }
   function events(runId: string): RunEvent[] {
-    return db.prepare('SELECT * FROM observed_events WHERE run_id=? ORDER BY id').all(runId)
+    return db
+      .prepare('SELECT * FROM observed_events WHERE run_id=? ORDER BY id')
+      .all(runId)
       .map((row) => ({
-        runId, nodeId: String(row.node_id), state: String(row.state),
-        summary: String(row.summary), occurredAt: Number(row.occurred_at),
+        runId,
+        nodeId: String(row.node_id),
+        state: String(row.state),
+        summary: String(row.summary),
+        occurredAt: Number(row.occurred_at),
         artifacts: JSON.parse(String(row.artifacts)) as string[],
       }));
   }
@@ -82,16 +113,21 @@ export function openRunHistory(path: string) {
     return row ? decode(row) : undefined;
   }
   function list(workflowId: string, limit = 20): RunRecord[] {
-    return db.prepare('SELECT * FROM observed_runs WHERE workflow_id=? ORDER BY started_at DESC LIMIT ?')
-      .all(workflowId, Math.max(1, Math.min(100, limit))).map(decode);
+    return db
+      .prepare('SELECT * FROM observed_runs WHERE workflow_id=? ORDER BY started_at DESC LIMIT ?')
+      .all(workflowId, Math.max(1, Math.min(100, limit)))
+      .map(decode);
   }
   return { start, record, events, get, list, close: () => db.close() };
 }
 function decode(row: Record<string, unknown>): RunRecord {
   return {
-    id: String(row.id), workflowId: String(row.workflow_id),
-    version: String(row.version), source: String(row.source) as RunRecord['source'],
-    startedAt: Number(row.started_at), updatedAt: Number(row.updated_at),
+    id: String(row.id),
+    workflowId: String(row.workflow_id),
+    version: String(row.version),
+    source: String(row.source) as RunRecord['source'],
+    startedAt: Number(row.started_at),
+    updatedAt: Number(row.updated_at),
     finishedAt: row.finished_at === null ? null : Number(row.finished_at),
     state: String(row.state) as RunState,
     currentNode: row.current_node === null ? null : String(row.current_node),

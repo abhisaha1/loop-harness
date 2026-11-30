@@ -1,6 +1,9 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Search, CheckCircle2, FileText, Circle } from 'lucide-react';
-export type Job = Node<{ label: string; kind: string; provider: string; executionState?: string }, 'job'>;
+export type Job = Node<
+  { label: string; kind: string; provider: string; executionState?: string },
+  'job'
+>;
 function JobCard({ data, selected }: NodeProps<Job>) {
   const Icon =
     data.kind === 'Research' ? Search : data.kind === 'Evaluate' ? CheckCircle2 : FileText;

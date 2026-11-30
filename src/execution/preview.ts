@@ -18,15 +18,26 @@ export async function executePreview(
     cursor = result.cursor;
     const event = { nodeId, state: result.state, summary: cursor.summary };
     events.push(event);
-    const status = result.state === 'ready' || result.state === 'boundary'
-      ? 'running'
-      : result.state;
-    history?.record(runId!, { ...event, occurredAt: Date.now(), artifacts: [] }, status, cursor.nodeId);
+    const status =
+      result.state === 'ready' || result.state === 'boundary' ? 'running' : result.state;
+    history?.record(
+      runId!,
+      { ...event, occurredAt: Date.now(), artifacts: [] },
+      status,
+      cursor.nodeId,
+    );
     if (result.state !== 'ready') return { runId, version, state: result.state, events };
   }
-  history?.record(runId!, {
-    nodeId: cursor.nodeId, state: 'blocked', summary: 'Step limit reached',
-    occurredAt: Date.now(), artifacts: [],
-  }, 'blocked');
+  history?.record(
+    runId!,
+    {
+      nodeId: cursor.nodeId,
+      state: 'blocked',
+      summary: 'Step limit reached',
+      occurredAt: Date.now(),
+      artifacts: [],
+    },
+    'blocked',
+  );
   return { runId, version, state: 'blocked', events };
 }

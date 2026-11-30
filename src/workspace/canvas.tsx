@@ -31,7 +31,8 @@ export function WorkflowCanvas({
               ...node,
               data: {
                 ...node.data,
-                executionState: runEvents.filter((event) => event.nodeId === node.id).at(-1)?.state ??
+                executionState:
+                  runEvents.filter((event) => event.nodeId === node.id).at(-1)?.state ??
                   (currentRun?.currentNode === node.id ? 'running' : undefined),
               },
             }))}

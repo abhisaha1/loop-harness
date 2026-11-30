@@ -2,7 +2,15 @@ import type { WorkspaceState } from './use-workspace';
 import { RunPanel } from './run-panel';
 
 import { Terminal } from 'lucide-react';
-export function ActivityPanel({ message, tab, setTab, events, runs, runEvents, currentRun }: WorkspaceState) {
+export function ActivityPanel({
+  message,
+  tab,
+  setTab,
+  events,
+  runs,
+  runEvents,
+  currentRun,
+}: WorkspaceState) {
   return (
     <>
       <section className="min-h-28 border-t border-border">

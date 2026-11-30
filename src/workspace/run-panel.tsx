@@ -16,12 +16,22 @@ export function RunPanel({
       <div>Current run: {currentRun?.id.slice(0, 8) ?? '—'}</div>
       <div>State: {currentRun?.state ?? 'No run yet'}</div>
       <div>Current step: {currentRun?.currentNode ?? '—'}</div>
-      <div>Last successful: {lastSuccess ? new Date(lastSuccess.finishedAt ?? lastSuccess.updatedAt).toLocaleString() : '—'}</div>
-      <div>Next scheduled: {currentRun?.nextRunAt ? new Date(currentRun.nextRunAt).toLocaleString() : 'Not scheduled'}</div>
+      <div>
+        Last successful:{' '}
+        {lastSuccess
+          ? new Date(lastSuccess.finishedAt ?? lastSuccess.updatedAt).toLocaleString()
+          : '—'}
+      </div>
+      <div>
+        Next scheduled:{' '}
+        {currentRun?.nextRunAt ? new Date(currentRun.nextRunAt).toLocaleString() : 'Not scheduled'}
+      </div>
       {currentRun?.blocker && <div role="alert">Blocked: {currentRun.blocker}</div>}
       {events.map((event, index) => (
         <div key={index} className="border-t border-border pt-2">
-          <strong>{event.nodeId} · {event.state}</strong>
+          <strong>
+            {event.nodeId} · {event.state}
+          </strong>
           <div className="text-muted">{event.summary}</div>
           {event.artifacts.length > 0 && <div>Artifacts: {event.artifacts.join(', ')}</div>}
         </div>
