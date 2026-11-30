@@ -8,7 +8,6 @@ permissions:
   contents: read
 jobs:
   temporary_format:
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
