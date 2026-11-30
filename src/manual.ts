@@ -15,8 +15,8 @@ export function openManualRuns(path:string,provider:Provider=mockProvider){
  const row=db.prepare("SELECT * FROM manual_runs WHERE id=? AND workflow_id=? AND state='queued'").get(id,workflowId);if(!row)throw Error('Queued manual run not found');
  // Reserve the shared scheduler slot before invoking any provider.
  scheduler.register(workflowId);const ticket=scheduler.enqueue(workflowId,Date.now());
- const claim=scheduler.claim(Date.now());
- if(!claim||claim.id!==ticket){scheduler.cancelPending(ticket);if(claim)scheduler.transition(claim.id,claim.lease,'waiting',Date.now());return false;}
+ const claim=scheduler.claim(Date.now(),900000,ticket);
+ if(!claim){scheduler.cancelPending(ticket);return false;}
  const changed=db.prepare("UPDATE manual_runs SET state='running' WHERE id=? AND state='queued'").run(id).changes;
  if(!changed){scheduler.transition(ticket,claim.lease,'cancelled');return false;}
  const bounded=AbortSignal.any([signal,AbortSignal.timeout(900000)]);
