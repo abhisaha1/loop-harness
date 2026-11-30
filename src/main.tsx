@@ -1,24 +1,29 @@
-import {createRoot} from 'react-dom/client';
-import {useWorkspace} from './workspace/use-workspace';
-import {Sidebar} from './workspace/sidebar';
-import {WorkspaceHeader} from './workspace/header';
-import {WorkflowCanvas} from './workspace/canvas';
-import {JobInspector} from './workspace/inspector';
-import {ActivityPanel} from './workspace/activity';
-import {CreateDialog} from './workspace/create-dialog';
+import { createRoot } from 'react-dom/client';
+import { useWorkspace } from './workspace/use-workspace';
+import { Sidebar } from './workspace/sidebar';
+import { WorkspaceHeader } from './workspace/header';
+import { WorkflowCanvas } from './workspace/canvas';
+import { JobInspector } from './workspace/inspector';
+import { ActivityPanel } from './workspace/activity';
+import { CreateDialog } from './workspace/create-dialog';
 import '@fontsource-variable/geist';
 import '@xyflow/react/dist/style.css';
 import './workspace.css';
-function App(){
- const state=useWorkspace();
- return <div className="flex min-h-dvh bg-background text-foreground">
- <Sidebar {...state}/>
- <main className="flex min-w-0 flex-1 flex-col">
- <WorkspaceHeader {...state}/>
- <div className="flex min-w-0 flex-1"><WorkflowCanvas {...state}/><JobInspector {...state}/></div>
- <ActivityPanel {...state}/>
- </main>
- <CreateDialog {...state}/>
- </div>;
+function App() {
+  const state = useWorkspace();
+  return (
+    <div className="flex min-h-dvh bg-background text-foreground">
+      <Sidebar {...state} />
+      <main className="flex min-w-0 flex-1 flex-col">
+        <WorkspaceHeader {...state} />
+        <div className="flex min-w-0 flex-1">
+          <WorkflowCanvas {...state} />
+          <JobInspector {...state} />
+        </div>
+        <ActivityPanel {...state} />
+      </main>
+      <CreateDialog {...state} />
+    </div>
+  );
 }
-createRoot(document.getElementById('root')!).render(<App/>);
+createRoot(document.getElementById('root')!).render(<App />);
