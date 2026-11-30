@@ -1,9 +1,10 @@
 import type { ProviderResult, ProviderTool } from './providers';
 import { finalizeAtToolLimit } from './opencode-chat-final';
+import { boundToolOutput } from './opencode-tool-output';
+import { parseDsmlToolCalls, type ToolCall } from './opencode-dsml';
 
 type Failure = (status: number, body: string, model: string) => ProviderResult;
 type Message = Record<string, unknown>;
-type ToolCall = { id?: unknown; function?: { name?: unknown; arguments?: unknown } };
 type ChatMessage = { content?: unknown; tool_calls?: ToolCall[] } & Record<string, unknown>;
 type ChatResponse = { choices?: { message?: ChatMessage }[] };
 
@@ -16,6 +17,8 @@ export async function chatWithTools(options: {
   signal: AbortSignal;
   tools: ProviderTool[];
   maxToolCalls?: number;
+  maxToolOutputChars?: number;
+  maxOutputChars?: number;
   failure: Failure;
 }): Promise<ProviderResult> {
   const messages: Message[] = options.tools.length
@@ -31,8 +34,10 @@ export async function chatWithTools(options: {
     : [{ role: 'user', content: options.prompt }];
   const toolMap = new Map(options.tools.map((tool) => [tool.name, tool]));
   const maxToolCalls = Math.max(1, Math.min(128, Math.floor(options.maxToolCalls ?? 48)));
+  const maxToolOutputChars = boundedLimit(options.maxToolOutputChars, 48000);
+  const maxOutputChars = boundedLimit(options.maxOutputChars, 24000);
   let calls = 0;
-  let toolOutputBytes = 0;
+  let toolOutputChars = 0;
   while (true) {
     if (options.signal.aborted) return { status: 'cancelled', summary: 'Agent run was cancelled.' };
     const body: Record<string, unknown> = { model: options.model, messages };
@@ -76,12 +81,20 @@ export async function chatWithTools(options: {
           summary:
             'Agent emitted an unsupported tool request as text. Grant the matching capability and use a model that returns native tool calls or a supported DSML function block.',
         };
-      return answer
-        ? { status: 'success', summary: answer.slice(0, 4000) }
-        : { status: 'failed', summary: 'OpenCode returned no text in the first response choice.' };
+      if (!answer)
+        return {
+          status: 'failed',
+          summary: 'OpenCode returned no text in the first response choice.',
+        };
+      if (answer.length > maxOutputChars)
+        return {
+          status: 'failed',
+          summary: `Agent final response exceeded its ${maxOutputChars}-character limit. Increase the step output limit or reduce the requested output.`,
+        };
+      return { status: 'success', summary: answer };
     }
     if (calls + toolCalls.length > maxToolCalls) {
-      return finalizeAtToolLimit({ ...options, messages, maxToolCalls });
+      return finalizeAtToolLimit({ ...options, messages, maxToolCalls, maxOutputChars });
     }
     messages.push(
       Array.isArray(message.tool_calls) ? message : { role: 'assistant', tool_calls: toolCalls },
@@ -114,51 +127,28 @@ export async function chatWithTools(options: {
         result = 'Tool failed: ' + safeError(error);
         tool?.onEvent?.(tool.name + ' failed: ' + safeError(error));
       }
-      const remaining = Math.max(0, 12000 - toolOutputBytes);
-      const bounded = result.slice(0, Math.min(4000, remaining));
-      toolOutputBytes += bounded.length;
+      const bounded = boundToolOutput(result, toolOutputChars, maxToolOutputChars);
+      if (bounded.error)
+        return {
+          status: 'failed',
+          summary: bounded.error,
+        };
+      toolOutputChars = bounded.totalChars;
       messages.push({
         role: 'tool',
         tool_call_id: id,
-        content: bounded || 'Tool output omitted because the per-step output limit was reached.',
+        content: bounded.content,
       });
     }
   }
 }
 
-function looksLikeToolRequest(value: string) {
-  return /<｜DSML｜|<\|tool_call\|>|\bto=(?:Bash|functions\.)/i.test(value);
+function boundedLimit(value: number | undefined, fallback: number) {
+  return Math.max(4000, Math.min(128000, Math.floor(value ?? fallback)));
 }
 
-function parseDsmlToolCalls(value: string): ToolCall[] | undefined {
-  if (!value.includes('<｜DSML｜function_calls>')) return undefined;
-  const block = value.match(/<｜DSML｜function_calls>([\s\S]*?)<｜DSML｜\/function_calls>/)?.[1];
-  if (!block) return undefined;
-  const invocations = [
-    ...block.matchAll(/<｜DSML｜invoke name="([^"<>]{1,80})">([\s\S]*?)<｜DSML｜\/invoke>/g),
-  ];
-  if (!invocations.length) return undefined;
-  return invocations.map(([, name, body], index) => {
-    const args: Record<string, unknown> = {};
-    const parameters = [
-      ...body.matchAll(
-        /<｜DSML｜parameter name="([^"<>]{1,80})">([\s\S]*?)(?=<｜DSML｜parameter name=|$)/g,
-      ),
-    ];
-    for (const [, key, raw] of parameters) {
-      if (Object.hasOwn(args, key)) throw new Error('Duplicate DSML tool parameter.');
-      const content = raw.trim();
-      try {
-        args[key] = JSON.parse(content) as unknown;
-      } catch {
-        args[key] = content;
-      }
-    }
-    return {
-      id: 'dsml-' + index,
-      function: { name, arguments: JSON.stringify(args) },
-    };
-  });
+function looksLikeToolRequest(value: string) {
+  return /<｜DSML｜|<\|tool_call\|>|\bto=(?:Bash|functions\.)/i.test(value);
 }
 
 function parse(value: string): ChatResponse | undefined {

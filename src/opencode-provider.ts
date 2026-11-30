@@ -47,6 +47,8 @@ export function openCodeProvider(options: {
           signal,
           tools,
           maxToolCalls: runOptions?.maxToolCalls,
+          maxToolOutputChars: runOptions?.maxToolOutputChars,
+          maxOutputChars: runOptions?.maxOutputChars,
           failure: httpFailure,
         });
       } catch (error) {

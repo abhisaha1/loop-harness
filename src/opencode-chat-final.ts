@@ -11,6 +11,7 @@ export async function finalizeAtToolLimit(options: {
   messages: Message[];
   signal: AbortSignal;
   maxToolCalls: number;
+  maxOutputChars: number;
   failure(status: number, body: string, model: string): ProviderResult;
 }): Promise<ProviderResult> {
   const messages = [
@@ -47,12 +48,14 @@ export async function finalizeAtToolLimit(options: {
         `Agent used its ${options.maxToolCalls}-tool-call budget without producing a final answer. ` +
         'Increase this Agent step’s tool-call limit or narrow its task, then rerun.',
     };
+  if (answer.length > options.maxOutputChars)
+    return {
+      status: 'failed',
+      summary: `Agent final response exceeded its ${options.maxOutputChars}-character limit after using its tool-call budget. Increase the step output limit or reduce the requested output.`,
+    };
   return {
     status: 'success',
-    summary: `Tool-call limit reached (${options.maxToolCalls}). Partial answer:\n${answer}`.slice(
-      0,
-      4000,
-    ),
+    summary: `Tool-call limit reached (${options.maxToolCalls}). Partial answer:\n${answer}`,
   };
 }
 

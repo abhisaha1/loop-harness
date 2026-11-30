@@ -17,7 +17,7 @@ export interface Provider {
     prompt: string,
     signal: AbortSignal,
     tools?: ProviderTool[],
-    options?: { maxToolCalls?: number },
+    options?: { maxToolCalls?: number; maxToolOutputChars?: number; maxOutputChars?: number },
   ): Promise<ProviderResult>;
 }
 

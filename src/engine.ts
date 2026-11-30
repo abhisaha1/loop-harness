@@ -5,6 +5,7 @@ import type { LoopState } from './loop';
 import { mockProvider, type Provider, type ProviderTool } from './providers';
 import { skillToolBlocker } from './skill-tools';
 import { jsonArtifactSaveError } from './json-artifact';
+import { composeAgentPrompt } from './agent-prompt';
 export type Cursor = {
   version: string;
   nodeId: string;
@@ -123,17 +124,14 @@ export async function step(
         },
       };
     const result = await provider.run(
-      (
-        n.instructions +
-        skill +
-        learned +
-        context +
-        '\n\nMost recent handoff:\n' +
-        next.summary
-      ).slice(0, 12000),
+      composeAgentPrompt(n.instructions, skill, learned, context, next.summary),
       options.signal,
       tools,
-      { maxToolCalls: n.maxToolCalls },
+      {
+        maxToolCalls: n.maxToolCalls,
+        maxToolOutputChars: n.maxToolOutputChars,
+        maxOutputChars: n.maxOutputChars,
+      },
     );
     next = {
       ...next,

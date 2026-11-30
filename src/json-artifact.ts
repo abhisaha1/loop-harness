@@ -16,7 +16,7 @@ export function jsonArtifactBytes(content: string): Buffer {
 }
 
 export function jsonArtifactSaveError(name: string) {
-  return `Could not save ${name}: the Agent response did not contain one unambiguous JSON value. Use a single JSON object or array in the step instructions, then rerun.`;
+  return `Could not save ${name}: the final Agent response was not a complete, unambiguous JSON value. Check the provider output and configured response limit.`;
 }
 
 function extractJsonValues(content: string): unknown[] {
