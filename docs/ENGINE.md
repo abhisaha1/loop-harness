@@ -1,0 +1,1 @@
+# Sequential engine\nInitial pure cursor-based stepper. A caller must persist cursor and pinned graph, coordinate scheduler leases, and supply trusted evaluation scores. Actions fail closed until the action ledger is integrated. Timers return resumeAt rather than sleeping. CI pending. No physical Pi verification.\n
