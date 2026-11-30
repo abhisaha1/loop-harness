@@ -32,8 +32,9 @@ export function openScheduler(path: string) {
         .run(state, dueAt, id, lease).changes === 1
     );
   }
+  const runtime = openRuntimeQueue(db);
   return {
-    runtime: openRuntimeQueue(db),
+    runtime,
     register,
     enqueue,
     claim,
@@ -46,6 +47,7 @@ export function openScheduler(path: string) {
           "UPDATE scheduler_runs SET state='cancelled' WHERE id=? AND state IN ('queued','waiting')",
         )
         .run(id),
+    cancelRuntimePending: (workflowId: string) => runtime.cancelWorkflowPending(workflowId),
     get: (id: string) => db.prepare('SELECT * FROM scheduler_runs WHERE id=?').get(id),
     close: () => db.close(),
   };

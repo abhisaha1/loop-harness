@@ -25,7 +25,12 @@ export function openVersions(path: string) {
         graph: get(String(row.workflow), String(row.version))!,
       }));
   }
-  function activate(graph: Workflow, expected: string | undefined, atBoundary: boolean) {
+  function writeVersion(
+    graph: Workflow,
+    expected: string | undefined,
+    atBoundary: boolean,
+    preserveObjective: boolean,
+  ) {
     if (!atBoundary) throw new Error('Iteration boundary required');
     const g = workflow.parse(graph);
     db.exec('BEGIN IMMEDIATE');
@@ -33,6 +38,7 @@ export function openVersions(path: string) {
       if (head(g.id) !== expected) throw new Error('Stale version');
       const previous = expected ? get(g.id, expected) : undefined;
       if (
+        preserveObjective &&
         previous &&
         (previous.goal !== g.goal || JSON.stringify(previous.metric) !== JSON.stringify(g.metric))
       )
@@ -54,10 +60,17 @@ export function openVersions(path: string) {
       throw e;
     }
   }
+  function activate(graph: Workflow, expected: string | undefined, atBoundary: boolean) {
+    return writeVersion(graph, expected, atBoundary, true);
+  }
+  function saveDraft(graph: Workflow, expected: string) {
+    if (graph.status !== 'draft') throw new Error('A draft version is required');
+    return writeVersion(graph, expected, true, false);
+  }
   function rollback(w: string, target: string, expected: string, atBoundary: boolean) {
     const g = get(w, target);
     if (!g) throw new Error('Unknown version');
     return activate(g, expected, atBoundary);
   }
-  return { get, head, list, activate, rollback, close: () => db.close() };
+  return { get, head, list, activate, saveDraft, rollback, close: () => db.close() };
 }

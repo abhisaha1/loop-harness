@@ -60,29 +60,63 @@ export function cliProvider(
           }),
         );
         child.on('close', (code) => {
-          const quotaReached =
-            kind === 'opencode' && /free usage limit|quota|rate limit|429/i.test(err);
-          const authFailed = kind === 'opencode' && /auth|401|403/i.test(err);
+          const failure =
+            kind === 'opencode' ? openCodeFailure(err + '\n' + out, model) : undefined;
           finish({
             status: signal.aborted
               ? 'cancelled'
               : code === 0
                 ? 'success'
-                : quotaReached || authFailed
+                : failure?.blocked
                   ? 'blocked'
                   : 'failed',
-            summary:
-              code === 0
+            summary: signal.aborted
+              ? 'Provider request timed out or was cancelled'
+              : code === 0
                 ? out
-                : quotaReached
-                  ? 'OpenCode free usage limit reached'
-                  : authFailed
-                    ? 'OpenCode authentication failed'
-                    : 'Provider execution did not succeed',
+                : (failure?.summary ??
+                  kind.toUpperCase() +
+                    ' CLI exited with code ' +
+                    (code ?? 'unknown') +
+                    ' without a usable result. Check the selected model, key, and provider logs.'),
           });
         });
         child.stdin.end(kind === 'codex' ? prompt : undefined);
       });
     },
   };
+}
+
+function openCodeFailure(detail: string, model: string) {
+  const message = detail.replace(/\u001b\[[0-9;]*m/g, '').toLowerCase();
+  if (
+    /free usage limit|quota|rate limit|\b429\b|insufficient credit|not enough credits|billing/.test(
+      message,
+    )
+  )
+    return {
+      blocked: true,
+      summary: 'OpenCode usage or credit limit reached. Check model access and Console balance.',
+    };
+  if (
+    /\b401\b|\b403\b|unauthori[sz]ed|authentication failed|invalid api key|invalid token/.test(
+      message,
+    )
+  )
+    return {
+      blocked: true,
+      summary:
+        'OpenCode authentication or model access failed. Check OPENCODE_API_KEY and Console access.',
+    };
+  if (/model.*(not found|unavailable|does not exist)|unknown model|unsupported model/.test(message))
+    return {
+      blocked: true,
+      summary: 'OpenCode model unavailable: ' + model + '. Check LOOP_OPENCODE_MODEL.',
+    };
+  if (/fetch failed|econn(reset|refused)|enotfound|etimedout|network error/.test(message))
+    return {
+      blocked: true,
+      summary: 'OpenCode could not reach its inference service. Check the Pi network and retry.',
+    };
+  return undefined;
 }

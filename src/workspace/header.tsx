@@ -53,7 +53,7 @@ export function WorkspaceHeader({
             size="sm"
             onClick={() => save(false)}
           >
-            Save as new workflow
+            {selectedWorkflow ? 'Save changes' : 'Save workflow'}
           </Button>
           <Button
             disabled={

@@ -141,6 +141,23 @@ export function createRuntime(
     pause(id: string, paused: boolean) {
       queue.pause(id, paused);
     },
+    cancelPending(id: string) {
+      for (const runId of queue.cancelRuntimePending(id)) {
+        const receipt = history.get(runId);
+        if (receipt?.state !== 'waiting') continue;
+        history.record(
+          runId,
+          {
+            nodeId: receipt.currentNode ?? 'workflow',
+            state: 'cancelled',
+            summary: 'Waiting run cancelled because a new draft version was saved.',
+            occurredAt: Date.now(),
+            artifacts: [],
+          },
+          'cancelled',
+        );
+      }
+    },
     async close() {
       if (closed) return;
       closed = true;

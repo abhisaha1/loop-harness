@@ -50,7 +50,7 @@ export function createApp(
     throw Error('Hermes requires a separate read-only token');
   app.use('/api/*', authMiddleware(token, hermes));
   registerPlanRoutes(app, planner);
-  registerWorkflowRoutes(app, store);
+  registerWorkflowRoutes(app, store, execution?.runtime);
   registerPreviewRoutes(app, store, history);
   registerRunRoutes(app, history);
   registerSkillRoutes(app, skills);
