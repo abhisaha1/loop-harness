@@ -3,7 +3,16 @@ import { Textarea } from '../components/ui/textarea';
 import type { WorkspaceState } from './use-workspace';
 
 import { ArrowRight } from 'lucide-react';
-export function CreateDialog({ creating, setCreating, draft, setDraft, empty }: WorkspaceState) {
+export function CreateDialog({
+  creating,
+  setCreating,
+  draft,
+  setDraft,
+  empty,
+  generate,
+  busy,
+  message,
+}: WorkspaceState) {
   return (
     <>
       {creating && (
@@ -22,13 +31,17 @@ export function CreateDialog({ creating, setCreating, draft, setDraft, empty }: 
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Research, evaluate, and improve…"
             />
-            <p className="my-3 text-xs text-muted">AI generation is not connected yet.</p>
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setCreating(false)}>
+            <p className="my-3 text-xs text-muted">Generate an editable draft with AI, or start with an empty canvas.</p>
+            {message && <p className="my-2 text-sm text-muted">{message}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="ghost" disabled={busy} onClick={() => setCreating(false)}>
                 Cancel
               </Button>
-              <Button onClick={empty}>
-                Create empty draft <ArrowRight size={14} />
+              <Button variant="ghost" disabled={busy} onClick={empty}>
+                Create empty draft
+              </Button>
+              <Button disabled={busy || !draft.trim()} onClick={generate}>
+                {busy ? 'Generating…' : 'Generate with AI'} <ArrowRight size={14} />
               </Button>
             </div>
           </section>
