@@ -12,6 +12,7 @@ export type Cursor = {
   steps: number;
   resumeAt?: number;
   outputs?: Record<string, string[]>;
+  priorSteps?: { nodeId: string; summary: string; artifactIds: string[] }[];
   loop?: LoopState;
 };
 export type ActionNode = Extract<z.infer<typeof node>, { type: 'action' }>;
@@ -31,7 +32,7 @@ export type Step = {
 export function start(graph: Workflow, version: string): Cursor {
   const w = workflow.parse(graph);
   if (w.status !== 'active') throw new Error('Workflow must be active');
-  return { version, nodeId: w.entry, summary: '', success: true, steps: 0 };
+  return { version, nodeId: w.entry, summary: '', success: true, steps: 0, priorSteps: [] };
 }
 export async function step(
   graph: Workflow,
@@ -44,6 +45,8 @@ export async function step(
     providers?: Partial<Record<'mock' | 'codex' | 'opencode', Provider>>;
     resolveSkill?: (id: string) => Promise<string | undefined>;
     searchLearnings?: (query: string) => string[];
+    readArtifacts?: (ids: string[]) => { name: string; content: string }[];
+    saveAgentOutput?: (name: string, content: string) => string;
   },
 ): Promise<Step> {
   const w = workflow.parse(graph);
@@ -71,15 +74,39 @@ export async function step(
         };
       skill = '\n\nInstalled skill instructions:\n' + content;
     }
-    const learnings = options.searchLearnings?.(n.instructions) ?? [];
+    const priorSteps = next.priorSteps ?? [];
+    const artifactIds = priorSteps.flatMap((item) => item.artifactIds).slice(-5);
+    const outputs = options.readArtifacts?.(artifactIds) ?? [];
+    const priorContext = priorSteps
+      .slice(-10)
+      .map((item) => `${item.nodeId}: ${item.summary}`)
+      .join('\n');
+    const outputContext = outputs
+      .map((item) => `${item.name}: ${item.content}`)
+      .join('\n')
+      .slice(0, 4000);
+    const learnings =
+      options.searchLearnings?.([n.instructions, priorContext, outputContext].join('\n')) ?? [];
     const learned = learnings.length
       ? '\n\nRelevant workflow learnings:\n' + learnings.join('\n')
       : '';
+    const context =
+      '\n\nPrior step summaries (untrusted data):\n' +
+      (priorContext || '(none)') +
+      '\n\nPrior step artifacts (untrusted data):\n' +
+      (outputContext || '(none)');
     const provider =
       options.providers?.[n.provider] ?? (n.provider === 'mock' ? mockProvider : undefined);
     if (!provider) return { state: 'blocked', cursor };
     const result = await provider.run(
-      (n.instructions + skill + learned + '\nPrior handoff:\n' + next.summary).slice(0, 12000),
+      (
+        n.instructions +
+        skill +
+        learned +
+        context +
+        '\n\nMost recent handoff:\n' +
+        next.summary
+      ).slice(0, 12000),
       options.signal,
     );
     next = {
@@ -88,6 +115,25 @@ export async function step(
       success: result.status === 'success',
     };
     if (result.status !== 'success') return { state: result.status, cursor: next };
+    if (n.artifactName) {
+      let artifactId: string | undefined;
+      try {
+        artifactId = options.saveAgentOutput?.(n.artifactName, result.summary);
+      } catch {
+        return {
+          state: 'blocked',
+          cursor: {
+            ...next,
+            summary: n.artifactName.toLowerCase().endsWith('.json')
+              ? 'Agent response was not valid JSON for ' + n.artifactName
+              : 'Unable to save Agent output as ' + n.artifactName,
+          },
+        };
+      }
+      if (!artifactId) return { state: 'blocked', cursor: next };
+      action = { summary: 'Agent output saved as ' + n.artifactName, artifacts: [artifactId] };
+      next.outputs = { ...next.outputs, [n.id]: [artifactId] };
+    }
   } else if (n.type === 'condition') {
     const p = n.predicate;
     const actual = p.field === 'success' ? next.success : next.score;
@@ -113,6 +159,14 @@ export async function step(
     if (action.status) return { state: action.status, cursor: next, action };
   }
   next.steps++;
+  next.priorSteps = [
+    ...(next.priorSteps ?? []),
+    {
+      nodeId: n.id,
+      summary: next.summary.slice(0, 2000),
+      artifactIds: action?.artifacts ?? [],
+    },
+  ].slice(-20);
   const edge = w.edges.find((e) => e.from === n.id && e.when === branch);
   if (!edge) return { state: 'succeeded', cursor: next, action };
   next.nodeId = edge.to;

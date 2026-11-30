@@ -12,6 +12,7 @@ export function Sidebar({
   setQuery,
   name,
   saved,
+  selectedWorkflow,
   load,
 }: WorkspaceState) {
   return (
@@ -65,16 +66,13 @@ export function Sidebar({
           />
         </div>
         <div className="mt-6 px-2 text-[11px] font-medium text-muted">Workflows</div>
-        {name.toLowerCase().includes(query.toLowerCase()) && (
-          <Button
-            variant="ghost"
-            className="mt-2 w-full justify-start bg-accent px-2"
-            onClick={() => setNav(false)}
-          >
-            <Layers size={15} />
-            <span className="flex-1 truncate text-left">{name}</span>
-            <Circle size={10} className="text-muted" />
-          </Button>
+        <p className="mt-1 px-2 text-[10px] text-muted">
+          Flat list: each entry is independent; canvas boxes are its steps.
+        </p>
+        {!selectedWorkflow && name.toLowerCase().includes(query.toLowerCase()) && (
+          <div className="mt-2 flex items-center gap-2 rounded px-2 py-2 text-xs text-muted">
+            <Circle size={10} /> Current draft · <span className="truncate">{name}</span>
+          </div>
         )}
         {saved
           .filter((s) => s.graph.goal.toLowerCase().includes(query.toLowerCase()))
@@ -82,11 +80,15 @@ export function Sidebar({
             <Button
               key={s.version}
               variant="ghost"
-              className="mt-1 w-full justify-start"
+              className={
+                'mt-1 w-full justify-start ' +
+                (selectedWorkflow?.version === s.version ? 'bg-accent' : '')
+              }
               onClick={() => load(s)}
             >
               <Layers size={14} />
-              <span className="truncate">{s.graph.goal}</span>
+              <span className="min-w-0 flex-1 truncate text-left">{s.graph.goal}</span>
+              <span className="text-[9px] text-muted">{s.graph.id.slice(0, 6)}</span>
             </Button>
           ))}
         <div className="mt-auto border-t border-border px-2 pt-3 text-xs text-muted">

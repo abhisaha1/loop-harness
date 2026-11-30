@@ -39,7 +39,7 @@ export function CreateDialog({
               <Button variant="ghost" disabled={busy} onClick={() => setCreating(false)}>
                 Cancel
               </Button>
-              <Button variant="ghost" disabled={busy} onClick={empty}>
+              <Button variant="ghost" disabled={busy} onClick={() => empty()}>
                 Create empty draft
               </Button>
               <Button disabled={busy || !draft.trim()} onClick={generate}>

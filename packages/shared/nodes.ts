@@ -7,6 +7,7 @@ export const node = z.discriminatedUnion('type', [
     instructions: text,
     provider: z.enum(['mock', 'codex', 'opencode']),
     skill: id.optional(),
+    artifactName: z.string().min(1).max(255).optional(),
   }),
   z.object({ id, type: z.literal('timer'), seconds: z.number().int().positive() }),
   z.object({

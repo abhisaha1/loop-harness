@@ -7,6 +7,7 @@ import type { createActions } from './actions';
 import type { Provider } from '../providers';
 import type { openHandoffs } from '../handoffs';
 import type { openMemory } from '../memory';
+import type { openArtifacts } from '../artifacts';
 
 type Providers = Partial<Record<'mock' | 'codex' | 'opencode', Provider>>;
 type Claim = NonNullable<ReturnType<ReturnType<typeof openScheduler>['claim']>>;
@@ -23,6 +24,7 @@ export async function executeClaim(
   resolveSkill?: (id: string) => Promise<string | undefined>,
   handoffs?: ReturnType<typeof openHandoffs>,
   memory?: ReturnType<typeof openMemory>,
+  artifacts?: ReturnType<typeof openArtifacts>,
 ) {
   let cursor = storedCursor ?? start(graph, version);
   let loop: LoopState = cursor.loop ?? initialLoop();
@@ -49,6 +51,29 @@ export async function executeClaim(
         resolveSkill,
         searchLearnings: (query) =>
           (memory?.search(graph.id, query, 5) ?? []).map((row) => String(row.body)),
+        readArtifacts: (ids) =>
+          ids.flatMap((id) => {
+            const artifact = artifacts?.get(graph.id, id);
+            if (!artifact || artifact.metadata.run !== claim.id) return [];
+            return [
+              {
+                name: String(artifact.metadata.name),
+                content: artifact.bytes.toString('utf8').slice(0, 4000),
+              },
+            ];
+          }),
+        saveAgentOutput: (name, content) => {
+          if (!artifacts) throw new Error('Artifact storage unavailable');
+          const json = name.toLowerCase().endsWith('.json');
+          if (json) JSON.parse(content);
+          return artifacts.save(
+            graph.id,
+            claim.id,
+            name,
+            json ? 'application/json' : 'text/plain',
+            Buffer.from(content),
+          ).id;
+        },
       });
       cursor = result.cursor;
       let state = result.state;
@@ -70,7 +95,7 @@ export async function executeClaim(
             { direction: graph.metric.direction },
             Date.now(),
           );
-          cursor = { ...cursor, loop, steps: 0, score: undefined, outputs: {} };
+          cursor = { ...cursor, loop, steps: 0, score: undefined, outputs: {}, priorSteps: [] };
           state = loop.status === 'stopped' ? 'succeeded' : 'ready';
           summary = loop.reason ?? 'Continuing to the next iteration';
         }

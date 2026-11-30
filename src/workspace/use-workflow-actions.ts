@@ -53,6 +53,7 @@ export function createWorkflowActions(state: Props) {
       state.setSaved((items) => [...items, item]);
       state.setSelectedWorkflow(item);
       state.history.selectWorkflow(graph.id);
+      window.history.pushState({}, '', '/workflows/' + encodeURIComponent(graph.id));
       state.setMessage('Draft snapshot saved');
       if (preview) await previewDraft(graph.id, state);
     } catch (error) {

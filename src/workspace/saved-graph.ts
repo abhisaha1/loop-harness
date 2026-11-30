@@ -32,6 +32,7 @@ export function serializeJob(job: Job, instructions: string | undefined): Workfl
   if (spec?.type === 'action') return { ...spec, input: { ...spec.input, label: job.data.label } };
   if (spec && spec.type !== 'agent') return spec;
   return {
+    ...(spec?.type === 'agent' ? spec : {}),
     id: job.id,
     type: 'agent',
     provider: spec?.provider ?? 'mock',

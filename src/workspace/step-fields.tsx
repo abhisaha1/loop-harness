@@ -61,6 +61,25 @@ export function StepFields({
             ))}
           </select>
         </label>
+        <label className="block">
+          Save agent output as artifact (optional)
+          <Input
+            className="mt-2"
+            value={node.artifactName ?? ''}
+            placeholder="result.json"
+            onChange={(event) => {
+              const artifactName = event.target.value.trim();
+              const next = { ...node };
+              if (artifactName) next.artifactName = artifactName;
+              else delete next.artifactName;
+              change(next);
+            }}
+          />
+          <span className="mt-1 block text-muted">
+            A .json filename requires valid JSON from the Agent. Later steps receive prior
+            summaries, artifacts, and matching workflow learnings.
+          </span>
+        </label>
         {node.skill && !skills.some((skill) => skill.id === node.skill) && (
           <p className="text-amber-300">
             This skill is not installed on this Loop Harness instance.

@@ -53,7 +53,7 @@ export function WorkspaceHeader({
             size="sm"
             onClick={() => save(false)}
           >
-            Save draft copy
+            Save as new workflow
           </Button>
           <Button
             disabled={

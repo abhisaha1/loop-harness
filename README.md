@@ -80,6 +80,12 @@ text-only agent with its tools denied; workflow actions remain explicit,
 separately configured steps. Generate an editable draft in the New workflow
 dialog, review it, and save it before running.
 
+Agent steps receive bounded summaries and artifact contents from earlier steps
+in the same run, plus relevant learnings saved for that workflow. Set the
+optional **Save agent output as artifact** field to retain an Agent response;
+use a `.json` filename when its instructions request valid JSON. The artifact is
+available in run history and the workflow’s Artifacts view.
+
 ## Skills
 
 Open **Skills** in the sidebar and enter a public GitHub repository URL to browse its `SKILL.md` files. Install a skill, select an **Agent** step, and choose it under **Installed skill**. The skill instructions are loaded into the agent prompt at run time. Installed skill files persist under `$LOOP_SKILLS_DIR` (by default, beside the workflow database). A skill provides instructions; it does not grant tools or permissions. The configured agent provider controls what the step can do. The initial installer imports only `SKILL.md`, not referenced support files or executable scripts.
