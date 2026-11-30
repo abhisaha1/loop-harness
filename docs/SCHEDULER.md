@@ -1,0 +1,2 @@
+# Scheduler foundation
+SQLite-backed queue, one global running lease, one live run per workflow, fair dispatch, pause, pending cancellation and persisted timer due time. Expired leases block rather than replay. This is a queue foundation only: recurring schedule calculation, DST, active cancellation, lease heartbeat, timer-node continuation and restart tests remain outstanding. Provider smoke-test gate is still open; use mock only.
