@@ -22,4 +22,5 @@ export function createApp(store: ReturnType<typeof openVersions>, token?: string
   return app;
 }
 
-export const app = createApp(openVersions(process.env.LOOP_DB_PATH ?? ':memory:'), loadAuthToken());
+export const store = openVersions(process.env.LOOP_DB_PATH ?? ':memory:');
+export const app = createApp(store, loadAuthToken());
