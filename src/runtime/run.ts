@@ -11,6 +11,7 @@ import type { openArtifacts } from '../artifacts';
 import type { CapabilityRegistry } from '../executor/registry';
 import { jsonArtifactBytes } from '../json-artifact';
 import { redactInput } from '../redact-input';
+import { agentPromptLimit } from '../agent-prompt';
 
 type Providers = Partial<Record<'mock' | 'codex' | 'opencode', Provider>>;
 type Claim = NonNullable<ReturnType<ReturnType<typeof openScheduler>['claim']>>;
@@ -74,7 +75,7 @@ export async function executeClaim(
               occurredAt: Date.now(),
               state: 'input',
               summary: 'Input sent to the provider; common credential formats are redacted.',
-              input: redactInput(input),
+              input: redactInput(input).slice(0, agentPromptLimit),
               artifacts: [],
             },
             'running',
