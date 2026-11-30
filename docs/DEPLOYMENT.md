@@ -47,7 +47,7 @@ The named `harness-data` volume stores `/data/loop.sqlite` and
 losing state. **Never** use `docker compose down -v` unless intending to
 delete all stored state.
 
-The app currently persists workflow versions. Additional scheduler,
+The app currently persists workflow versions, preview run history and step events. Additional scheduler,
 action-ledger and artifact stores must be wired to the same volume when
 they are attached to the runtime.
 
@@ -76,6 +76,6 @@ do not supply secrets in image layers.
 ## Validation
 
 CI runs unit tests and Docker Compose smoke tests on x64 and ARM64. The
-Compose test creates a workflow and checks persistence after a restart.
+Compose test creates a workflow, runs a mock preview and checks workflow and run history persistence after a restart.
 **On-device Pi 5 startup/restart and measured memory/CPU usage** are still
 required before claiming hardware certification.
