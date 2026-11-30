@@ -13,7 +13,12 @@ export type ProviderTool = {
   eventResult?: boolean;
 };
 export interface Provider {
-  run(prompt: string, signal: AbortSignal, tools?: ProviderTool[]): Promise<ProviderResult>;
+  run(
+    prompt: string,
+    signal: AbortSignal,
+    tools?: ProviderTool[],
+    options?: { maxToolCalls?: number },
+  ): Promise<ProviderResult>;
 }
 
 export const mockProvider: Provider = {

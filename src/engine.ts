@@ -132,6 +132,7 @@ export async function step(
       ).slice(0, 12000),
       options.signal,
       tools,
+      { maxToolCalls: n.maxToolCalls },
     );
     next = {
       ...next,

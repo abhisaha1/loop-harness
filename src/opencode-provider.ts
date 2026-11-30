@@ -29,7 +29,7 @@ export function openCodeProvider(options: {
       model = validateModel(next);
     },
     models: () => getOpenCodeModels(options.apiKey, modelListEndpoint, request),
-    async run(prompt, signal, tools: ProviderTool[] = []): Promise<ProviderResult> {
+    async run(prompt, signal, tools: ProviderTool[] = [], runOptions): Promise<ProviderResult> {
       if (!options.apiKey)
         return { status: 'blocked', summary: 'OpenCode API key is missing. Set OPENCODE_API_KEY.' };
       if (!model)
@@ -46,6 +46,7 @@ export function openCodeProvider(options: {
           prompt,
           signal,
           tools,
+          maxToolCalls: runOptions?.maxToolCalls,
           failure: httpFailure,
         });
       } catch (error) {

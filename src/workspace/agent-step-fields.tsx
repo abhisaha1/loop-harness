@@ -54,6 +54,24 @@ export function AgentStepFields({
           ))}
         </select>
       </label>
+      <label className="block">
+        Maximum tool calls
+        <Input
+          className="mt-2"
+          type="number"
+          min="1"
+          max="128"
+          value={node.maxToolCalls ?? 48}
+          onChange={(event) => {
+            const maxToolCalls = event.target.valueAsNumber;
+            if (!Number.isInteger(maxToolCalls) || maxToolCalls < 1 || maxToolCalls > 128) return;
+            change({ ...node, maxToolCalls });
+          }}
+        />
+        <span className="mt-1 block text-muted">
+          If the limit is reached, the agent is asked to summarize completed results. Maximum 128.
+        </span>
+      </label>
       <fieldset className="space-y-2 rounded border border-border p-3">
         <legend className="px-1 font-medium text-foreground">Executor permissions</legend>
         {capabilities.map((capability) => {

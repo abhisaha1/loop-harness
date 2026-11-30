@@ -7,6 +7,7 @@ export const node = z.discriminatedUnion('type', [
     instructions: text,
     provider: z.enum(['mock', 'codex', 'opencode']),
     skill: id.optional(),
+    maxToolCalls: z.number().int().min(1).max(128).optional(),
     artifactName: z.string().min(1).max(255).optional(),
     capabilities: z
       .array(z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/))

@@ -1,4 +1,5 @@
 import type { ProviderResult, ProviderTool } from './providers';
+import { finalizeAtToolLimit } from './opencode-chat-final';
 
 type Failure = (status: number, body: string, model: string) => ProviderResult;
 type Message = Record<string, unknown>;
@@ -14,6 +15,7 @@ export async function chatWithTools(options: {
   prompt: string;
   signal: AbortSignal;
   tools: ProviderTool[];
+  maxToolCalls?: number;
   failure: Failure;
 }): Promise<ProviderResult> {
   const messages: Message[] = options.tools.length
@@ -28,9 +30,10 @@ export async function chatWithTools(options: {
       ]
     : [{ role: 'user', content: options.prompt }];
   const toolMap = new Map(options.tools.map((tool) => [tool.name, tool]));
+  const maxToolCalls = Math.max(1, Math.min(128, Math.floor(options.maxToolCalls ?? 48)));
   let calls = 0;
   let toolOutputBytes = 0;
-  for (let turn = 0; turn < 9; turn++) {
+  while (true) {
     if (options.signal.aborted) return { status: 'cancelled', summary: 'Agent run was cancelled.' };
     const body: Record<string, unknown> = { model: options.model, messages };
     if (options.tools.length) {
@@ -77,12 +80,14 @@ export async function chatWithTools(options: {
         ? { status: 'success', summary: answer.slice(0, 4000) }
         : { status: 'failed', summary: 'OpenCode returned no text in the first response choice.' };
     }
+    if (calls + toolCalls.length > maxToolCalls) {
+      return finalizeAtToolLimit({ ...options, messages, maxToolCalls });
+    }
     messages.push(
       Array.isArray(message.tool_calls) ? message : { role: 'assistant', tool_calls: toolCalls },
     );
     for (const call of toolCalls) {
-      if (++calls > 16)
-        return { status: 'failed', summary: 'Agent reached the 16-tool-call limit.' };
+      calls++;
       const name = call.function?.name;
       const tool = typeof name === 'string' ? toolMap.get(name) : undefined;
       const id = typeof call.id === 'string' ? call.id : '';
@@ -119,10 +124,6 @@ export async function chatWithTools(options: {
       });
     }
   }
-  return {
-    status: 'failed',
-    summary: 'Agent reached the tool interaction limit without a final answer.',
-  };
 }
 
 function looksLikeToolRequest(value: string) {
