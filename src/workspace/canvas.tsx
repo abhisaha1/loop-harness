@@ -13,6 +13,8 @@ export function WorkflowCanvas({
   setSelected,
   setInspect,
   add,
+  currentRun,
+  runEvents,
 }: WorkspaceState) {
   return (
     <>
@@ -25,7 +27,14 @@ export function WorkflowCanvas({
         </div>
         <div className="h-[480px] min-h-[420px] flex-1 lg:h-[540px]">
           <ReactFlow
-            nodes={nodes}
+            nodes={nodes.map((node) => ({
+              ...node,
+              data: {
+                ...node.data,
+                executionState: runEvents.filter((event) => event.nodeId === node.id).at(-1)?.state ??
+                  (currentRun?.currentNode === node.id ? 'running' : undefined),
+              },
+            }))}
             edges={edges}
             nodeTypes={nodeTypes}
             onNodesChange={onNodesChange}
