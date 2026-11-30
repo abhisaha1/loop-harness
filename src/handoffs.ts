@@ -36,7 +36,7 @@ export function openHandoffs(path: string) {
           .all(workflow, run)
       : db
           .prepare(
-            'SELECT run,job,payload FROM handoff_records WHERE workflow=? ORDER BY rowid DESC LIMIT 100',
+            'SELECT run,job,payload FROM (SELECT rowid,run,job,payload FROM handoff_records WHERE workflow=? ORDER BY rowid DESC LIMIT 100) ORDER BY rowid',
           )
           .all(workflow);
     return rows.map((row) => ({

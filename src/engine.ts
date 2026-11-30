@@ -2,7 +2,10 @@ import { workflow, type Workflow } from '../packages/shared/index';
 import type { z } from 'zod';
 import { node } from '../packages/shared/nodes';
 import type { LoopState } from './loop';
-import { mockProvider, type Provider } from './providers';
+import { mockProvider, type Provider, type ProviderTool } from './providers';
+import { skillToolBlocker } from './skill-tools';
+import { jsonArtifactSaveError } from './json-artifact';
+import { composeAgentPrompt } from './agent-prompt';
 export type Cursor = {
   version: string;
   nodeId: string;
@@ -16,6 +19,7 @@ export type Cursor = {
   loop?: LoopState;
 };
 export type ActionNode = Extract<z.infer<typeof node>, { type: 'action' }>;
+export type AgentNode = Extract<z.infer<typeof node>, { type: 'agent' }>;
 export type ActionResult = {
   summary: string;
   status?: 'failed' | 'blocked' | 'cancelled';
@@ -47,6 +51,7 @@ export async function step(
     searchLearnings?: (query: string) => string[];
     readArtifacts?: (ids: string[]) => { name: string; content: string }[];
     saveAgentOutput?: (name: string, content: string) => string;
+    toolsForAgent?: (node: AgentNode, cursor: Cursor) => ProviderTool[];
   },
 ): Promise<Step> {
   const w = workflow.parse(graph);
@@ -65,6 +70,7 @@ export async function step(
     delete next.resumeAt;
   } else if (n.type === 'agent') {
     let skill = '';
+    let skillMetadata = '';
     if (n.skill) {
       const content = await options.resolveSkill?.(n.skill);
       if (!content)
@@ -72,6 +78,7 @@ export async function step(
           state: 'blocked',
           cursor: { ...cursor, summary: 'Selected skill is not installed' },
         };
+      skillMetadata = content;
       skill = '\n\nInstalled skill instructions:\n' + content;
     }
     const priorSteps = next.priorSteps ?? [];
@@ -98,16 +105,33 @@ export async function step(
     const provider =
       options.providers?.[n.provider] ?? (n.provider === 'mock' ? mockProvider : undefined);
     if (!provider) return { state: 'blocked', cursor };
+    const tools = options.toolsForAgent?.(n, next) ?? [];
+    const skillBlocker = skillToolBlocker(
+      skillMetadata,
+      tools.map((tool) => tool.name),
+    );
+    if (skillBlocker)
+      return {
+        state: 'blocked',
+        cursor: { ...cursor, summary: skillBlocker },
+      };
+    if (tools.length && n.provider !== 'opencode')
+      return {
+        state: 'blocked',
+        cursor: {
+          ...cursor,
+          summary: 'Executor capabilities require the OpenCode tool-call provider.',
+        },
+      };
     const result = await provider.run(
-      (
-        n.instructions +
-        skill +
-        learned +
-        context +
-        '\n\nMost recent handoff:\n' +
-        next.summary
-      ).slice(0, 12000),
+      composeAgentPrompt(n.instructions, skill, learned, context, next.summary),
       options.signal,
+      tools,
+      {
+        maxToolCalls: n.maxToolCalls,
+        maxToolOutputChars: n.maxToolOutputChars,
+        maxOutputChars: n.maxOutputChars,
+      },
     );
     next = {
       ...next,
@@ -125,7 +149,7 @@ export async function step(
           cursor: {
             ...next,
             summary: n.artifactName.toLowerCase().endsWith('.json')
-              ? 'Agent response was not valid JSON for ' + n.artifactName
+              ? jsonArtifactSaveError(n.artifactName)
               : 'Unable to save Agent output as ' + n.artifactName,
           },
         };

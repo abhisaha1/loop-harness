@@ -1,7 +1,8 @@
 import { Textarea } from '../components/ui/textarea';
 import { Button } from '../components/ui/button';
-import { Brain, FileText, GitBranch } from 'lucide-react';
-import type { ArtifactRecord, HandoffReceipt, LearningRecord } from './run-api';
+import { Brain, FileText } from 'lucide-react';
+import type { ArtifactRecord, HandoffReceipt, LearningRecord, RunReceipt } from './run-api';
+import { HandoffsView } from './handoffs-view';
 
 type Props = {
   tab: string;
@@ -9,6 +10,7 @@ type Props = {
   handoffs: HandoffReceipt[];
   learnings: LearningRecord[];
   artifacts: ArtifactRecord[];
+  runs: RunReceipt[];
   learningDraft: string;
   setLearningDraft: (value: string) => void;
   addLearning: () => Promise<void>;
@@ -16,46 +18,9 @@ type Props = {
 };
 
 export function ActivityOutputs(props: Props) {
-  if (props.tab === 'Handoffs') return <HandoffsView items={props.handoffs} />;
+  if (props.tab === 'Handoffs') return <HandoffsView items={props.handoffs} runs={props.runs} />;
   if (props.tab === 'Learnings') return <LearningsView {...props} />;
   return <ArtifactsView items={props.artifacts} workflowId={props.workflowId} />;
-}
-
-function HandoffsView({ items }: { items: HandoffReceipt[] }) {
-  return (
-    <div className="space-y-2 p-4">
-      {items.length ? (
-        items.map((handoff, index) => (
-          <article
-            key={`${handoff.run}-${handoff.job}-${index}`}
-            className="rounded border border-border p-3 text-xs"
-          >
-            <div className="flex items-center gap-2 font-medium">
-              <GitBranch size={13} /> {handoff.job}{' '}
-              <span className="text-muted">run {handoff.run.slice(0, 8)}</span>
-            </div>
-            <p className="mt-2 whitespace-pre-wrap break-words text-muted">{handoff.summary}</p>
-            {handoff.nextActions.length > 0 && (
-              <p className="mt-2">Next: {handoff.nextActions.join(' · ')}</p>
-            )}
-            {handoff.questions.length > 0 && (
-              <p className="mt-1">Questions: {handoff.questions.join(' · ')}</p>
-            )}
-            {handoff.artifactIds.map((id) => (
-              <p key={id} className="mt-1 text-muted">
-                Artifact {id.slice(0, 8)}
-              </p>
-            ))}
-          </article>
-        ))
-      ) : (
-        <p className="text-xs text-muted">
-          No handoffs yet. Run this workflow to save each step’s summary and artifact references
-          here.
-        </p>
-      )}
-    </div>
-  );
 }
 
 function LearningsView({

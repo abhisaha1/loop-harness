@@ -8,20 +8,20 @@ Turn a goal into connected jobs, edit the workflow on a canvas, save versioned d
 
 ## What works today
 
-| Capability | Status |
-| --- | --- |
-| Visual workflow canvas and job configuration | Agents, actions, conditions, and timers |
-| Skill library | Browse a public GitHub repository and install its `SKILL.md` files |
-| Workflow drafts and version history | Persisted in SQLite |
-| Mock preview execution | Available |
-| Run history and step events | Persisted across restarts |
-| Letterpad Newsroom story metadata | Optional, read-only |
-| Authenticated browser UI and HTTP API | Available |
-| Docker deployment | AMD64 and ARM64 CI-tested |
-| AI-generated editable drafts | OpenCode free model by default; Codex can be selected by configuration |
-| Saved workflow execution | Manual, daily, interval, and bounded continuous runs |
-| Google reporting and Newsroom actions | Optional connectors |
-| Automatic graph evolution | In development |
+| Capability                                   | Status                                                                 |
+| -------------------------------------------- | ---------------------------------------------------------------------- |
+| Visual workflow canvas and job configuration | Agents, actions, conditions, and timers                                |
+| Skill library                                | Browse a public GitHub repository and install its `SKILL.md` files     |
+| Workflow drafts and version history          | Persisted in SQLite                                                    |
+| Mock preview execution                       | Available                                                              |
+| Run history and step events                  | Persisted across restarts                                              |
+| Letterpad Newsroom story metadata            | Optional, read-only                                                    |
+| Authenticated browser UI and HTTP API        | Available                                                              |
+| Docker deployment                            | AMD64 and ARM64 CI-tested                                              |
+| AI-generated editable drafts                 | OpenCode free model by default; Codex can be selected by configuration |
+| Saved workflow execution                     | Manual, daily, interval, and bounded continuous runs                   |
+| Google reporting and Newsroom actions        | Optional connectors                                                    |
+| Automatic graph evolution                    | In development                                                         |
 
 ## Quick start
 
@@ -36,6 +36,10 @@ mkdir -p secrets
 chmod 700 secrets
 openssl rand -hex 32 > secrets/loop_auth_token
 chmod 600 secrets/loop_auth_token
+openssl rand -hex 32 > secrets/loop_executor_token
+chmod 600 secrets/loop_executor_token
+cp .env.executor.example .env.executor
+chmod 600 .env.executor
 docker compose up -d --build
 docker compose ps
 ```
@@ -82,8 +86,9 @@ not be available through this API unless the account has an OpenCode Go plan.
 Set `LOOP_AI_PROVIDER=codex` to use Codex for both planning and execution, or
 override `LOOP_PLANNER`, `LOOP_EXEC_PROVIDER`, and `LOOP_OPENCODE_BASE_URL` in
 the Compose environment. The API provider makes no automatic model fallback.
-Agent instructions are sent as text-only chat requests; workflow actions
-remain explicit, separately configured steps.
+The goal planner receives no executor tools. Only saved Agent steps with
+selected permissions receive tools. Workflow actions remain explicit,
+separately configured steps.
 Generate an editable draft in the New workflow dialog, review it, and save it
 before running.
 
@@ -95,7 +100,27 @@ available in run history and the workflow’s Artifacts view.
 
 ## Skills
 
-Open **Skills** in the sidebar and enter a public GitHub repository URL to browse its `SKILL.md` files. Install a skill, select an **Agent** step, and choose it under **Installed skill**. The skill instructions are loaded into the agent prompt at run time. Installed skill files persist under `$LOOP_SKILLS_DIR` (by default, beside the workflow database). A skill provides instructions; it does not grant tools or permissions. The configured agent provider controls what the step can do. The initial installer imports only `SKILL.md`, not referenced support files or executable scripts.
+Open **Skills** in the sidebar and enter a public GitHub repository URL to browse its `SKILL.md` files. Install a skill, select an **Agent** step, and choose it under **Installed skill**. The skill instructions are loaded into the agent prompt at run time. Installed skill files persist under `$LOOP_SKILLS_DIR` (by default, beside the workflow database). A skill provides instructions; it does not grant tools or permissions. Select capabilities on each Agent step to grant browser access or the isolated script workspace. The initial installer imports only `SKILL.md`, not referenced support files or executable scripts.
+
+This repository includes a Loop-aware browser skill at `skills/loop-harness-browser/SKILL.md`. Install it from the public repository when you want browser guidance that matches Loop Harness's per-step browser permission.
+
+## Executor capabilities and secrets
+
+The OpenCode tool-call adapter exposes only the capabilities selected on an
+Agent step. `Interactive browser` attaches to the configured Chrome CDP port
+and pins a separate tab. `Scripts and workspace` uses a separate container
+with per-workflow filesystem permissions, no Loop database or Docker socket,
+bounded CPU, memory, process count, output, workspace size and command time.
+It supports Node/npm, Python/venv/pip, Git, curl, wget and shell scripts; it
+cannot install OS packages or access other workflow workspaces.
+
+Add optional keys to the private `.env.executor` file as
+`LOOP_EXECUTOR_SECRET_NAME=value`. The canvas lists secret names only; select
+the ones a script step needs. The value is not sent in the model prompt, and
+the worker removes exact secret values from command output. Agent-controlled
+scripts can still use or transmit any selected key, so grant only keys intended
+for that workflow. New or rotated values require recreating the harness
+container. Never commit `.env.executor` or `secrets/`.
 
 ## Try a workflow
 
@@ -122,12 +147,15 @@ flowchart TD
     UI[React Flow workspace] --> API[Hono HTTP API]
     API --> V[Workflow versions]
     API --> P[Mock preview executor]
+    API --> R[Workflow runtime]
+    R -->|granted tools only| O[OpenCode tool-call adapter]
+    O --> B[Hermes shared browser]
+    O --> X[Isolated script worker]
     P --> H[Run history and events]
     V --> DB[(SQLite)]
     H --> DB
     API --> N[Read-only Newsroom adapter]
     N --> L[(Newsroom ledger)]
-    P -. planned runtime integration .-> A[Scheduler and real agents]
 ```
 
 The design targets bounded context, fresh agent sessions, compact handoffs,

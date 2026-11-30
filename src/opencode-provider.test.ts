@@ -77,3 +77,102 @@ test('does not request the API when the key is missing', async () => {
   expect(result.status).toBe('blocked');
   expect(request).not.toHaveBeenCalled();
 });
+
+test('executes a granted native tool call and continues until the model answers', async () => {
+  const tool = {
+    name: 'workspace_read',
+    description: 'Read one file',
+    parameters: { type: 'object', properties: { path: { type: 'string' } } },
+    execute: vi.fn(async () => 'file contents'),
+  };
+  const request = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                role: 'assistant',
+                tool_calls: [
+                  {
+                    id: 'call-1',
+                    type: 'function',
+                    function: { name: 'workspace_read', arguments: '{"path":"README.md"}' },
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      ),
+    )
+    .mockImplementationOnce(async (_url, init) => {
+      const body = JSON.parse(String(init?.body));
+      expect(body.messages.at(-1)).toMatchObject({
+        role: 'tool',
+        tool_call_id: 'call-1',
+        content: 'file contents',
+      });
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: 'Read complete.' } }] }),
+      );
+    });
+  const result = await openCodeProvider({ apiKey: 'key', model: 'kimi-k3', request }).run(
+    'Read README.md',
+    new AbortController().signal,
+    [tool],
+  );
+  expect(result).toEqual({ status: 'success', summary: 'Read complete.' });
+  expect(tool.execute).toHaveBeenCalledWith({ path: 'README.md' }, expect.any(AbortSignal));
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+test('rejects ungranted model tool calls without executing them', async () => {
+  const request = vi.fn<typeof fetch>(
+    async () =>
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                tool_calls: [
+                  {
+                    id: 'call-unknown',
+                    function: { name: 'run_shell', arguments: '{}' },
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      ),
+  );
+  const result = await openCodeProvider({ apiKey: 'key', model: 'kimi-k3', request }).run(
+    'Do work',
+    new AbortController().signal,
+    [],
+  );
+  expect(result.status).toBe('blocked');
+  expect(result.summary).toContain('not granted');
+});
+
+test('blocks pseudo-tool requests returned as plain text', async () => {
+  const request = vi.fn<typeof fetch>(
+    async () =>
+      new Response(
+        JSON.stringify({
+          choices: [
+            { message: { content: '<｜DSML｜ invoke name="Bash">agent-browser snapshot' } },
+          ],
+        }),
+      ),
+  );
+  const result = await openCodeProvider({ apiKey: 'key', model: 'kimi-k3', request }).run(
+    'Inspect a page',
+    new AbortController().signal,
+    [],
+  );
+  expect(result.status).toBe('blocked');
+  expect(result.summary).toContain('supported DSML function block');
+});

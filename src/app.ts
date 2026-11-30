@@ -26,6 +26,13 @@ import { registerSkillRoutes } from './routes/skills';
 import { openHandoffs } from './handoffs';
 import { openMemory } from './memory';
 import { registerObservabilityRoutes } from './routes/observability';
+import { createCapabilityRegistry } from './executor/registry';
+import { browserTool } from './executor/browser';
+import { registerExecutorRoutes } from './routes/executor';
+import { createWorkerClient } from './executor/worker-client';
+import { scriptTools } from './executor/scripts';
+import { readFileSync } from 'node:fs';
+import type { AgentProvider } from './planner';
 
 export function createApp(
   store: ReturnType<typeof openVersions>,
@@ -42,6 +49,8 @@ export function createApp(
   skills?: SkillLibrary,
   openCode?: OpenCodeProvider,
   providerSettings?: ReturnType<typeof openProviderSettings>,
+  executorCapabilities = capabilities,
+  agentProvider: AgentProvider = 'mock',
 ) {
   const app = new Hono();
   app.get('/api/health', (c) => c.json({ status: 'ok' }));
@@ -55,12 +64,13 @@ export function createApp(
   if (hermes && (!token || token === hermes.token))
     throw Error('Hermes requires a separate read-only token');
   app.use('/api/*', authMiddleware(token, hermes));
-  registerPlanRoutes(app, planner);
+  registerPlanRoutes(app, planner, executorCapabilities, skills, agentProvider);
   if (openCode && providerSettings) registerProviderSettingsRoutes(app, openCode, providerSettings);
   registerWorkflowRoutes(app, store, execution?.runtime);
   registerPreviewRoutes(app, store, history);
   registerRunRoutes(app, history);
   registerSkillRoutes(app, skills);
+  registerExecutorRoutes(app, executorCapabilities);
   registerObservabilityRoutes(app, { handoffs: execution?.handoffs, memory: execution?.memory });
   registerNewsroomRoutes(app);
   if (execution) registerRuntimeRoutes(app, store, execution.runtime, execution.artifacts);
@@ -79,12 +89,62 @@ export const history = openRunHistory(databasePath);
 const token = loadAuthToken();
 const hermes = loadHermesReadAccess();
 const aiProvider = process.env.LOOP_AI_PROVIDER ?? '';
+const configuredAgentProvider = process.env.LOOP_EXEC_PROVIDER ?? aiProvider;
+const agentProvider: AgentProvider =
+  configuredAgentProvider === 'codex' || configuredAgentProvider === 'opencode'
+    ? configuredAgentProvider
+    : 'mock';
 const providerSettings = openProviderSettings(databasePath);
 const opencode = openCodeProvider({
   apiKey: process.env.OPENCODE_API_KEY ?? '',
   model: providerSettings.getModel(),
   baseUrl: process.env.LOOP_OPENCODE_BASE_URL,
 });
+const browserCdp = process.env.LOOP_AGENT_BROWSER_CDP ?? '';
+const browserConfigured =
+  /^[0-9]{1,5}$/.test(browserCdp) && Number(browserCdp) > 0 && Number(browserCdp) <= 65535;
+const secretPrefix = 'LOOP_EXECUTOR_SECRET_';
+const secretValues = Object.fromEntries(
+  Object.entries(process.env)
+    .filter(([name, value]) => name.startsWith(secretPrefix) && Boolean(value))
+    .map(([name, value]) => [name.slice(secretPrefix.length), value ?? ''])
+    .filter(([name]) => /^[A-Z][A-Z0-9_]{0,63}$/.test(name)),
+);
+const executorToken = process.env.LOOP_EXECUTOR_TOKEN_FILE
+  ? readFileSync(process.env.LOOP_EXECUTOR_TOKEN_FILE, 'utf8').trim()
+  : '';
+const executorUrl = process.env.LOOP_EXECUTOR_URL ?? '';
+const worker =
+  executorUrl && executorToken ? createWorkerClient(executorUrl, executorToken) : undefined;
+export const capabilities = createCapabilityRegistry([
+  {
+    id: 'browser',
+    name: 'Interactive browser',
+    description: 'Control a separate pinned tab in the shared CDP browser.',
+    tools: ['Bash'],
+    available: browserConfigured,
+    createTools: (context) => [
+      browserTool({
+        cdpPort: browserCdp,
+        workflowId: context.workflowId,
+        runId: context.runId,
+        onEvent: context.onEvent,
+      }),
+    ],
+  },
+  {
+    id: 'scripts',
+    name: 'Scripts and workspace',
+    description:
+      'Read and write workflow files, install project packages, and run commands in a locked-down worker.',
+    tools: ['workspace_list', 'workspace_read', 'workspace_write', 'run_command'],
+    available: Boolean(worker),
+    createTools: (context) => {
+      if (!worker) throw Error('Script worker is not configured.');
+      return scriptTools({ worker, context, secretValues });
+    },
+  },
+]);
 const codex = (enabled: boolean) => cliProvider(enabled);
 function configureRuntime() {
   const root = process.env.LOOP_ARTIFACT_DIR;
@@ -115,6 +175,8 @@ function configureRuntime() {
         : (process.env.LOOP_EXEC_PROVIDER ?? aiProvider) === 'codex'
           ? { codex: codex(true) }
           : {},
+    capabilities,
+    secretNames: Object.keys(secretValues),
   });
   return { artifacts, handoffs, memory, runtime };
 }
@@ -133,4 +195,6 @@ export const app = createApp(
   skills,
   opencode,
   providerSettings,
+  capabilities,
+  agentProvider,
 );

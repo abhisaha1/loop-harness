@@ -2,10 +2,12 @@ services:
   harness:
     build:
       context: .
+    env_file:
+      - ${LOOP_EXECUTOR_ENV_FILE:-.env.executor}
     restart: unless-stopped
     init: true
     ports:
-      - "127.0.0.1:${LOOP_PORT:-3000}:3000"
+      - '127.0.0.1:${LOOP_PORT:-3000}:3000'
     environment:
       LOOP_HOST: 0.0.0.0
       LOOP_PORT: 3000
@@ -15,8 +17,12 @@ services:
       LOOP_AI_PROVIDER: ${LOOP_AI_PROVIDER:-opencode}
       LOOP_OPENCODE_BASE_URL: ${LOOP_OPENCODE_BASE_URL:-https://opencode.ai/inference/openai/v1}
       OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
+      LOOP_AGENT_BROWSER_CDP: ${LOOP_AGENT_BROWSER_CDP:-}
+      LOOP_EXECUTOR_URL: ${LOOP_EXECUTOR_URL:-http://executor:3199}
+      LOOP_EXECUTOR_TOKEN_FILE: /run/secrets/loop_executor_token
     secrets:
       - loop_auth_token
+      - loop_executor_token
     volumes:
       - harness-data:/data
     security_opt:
@@ -32,15 +38,69 @@ services:
     pids_limit: 128
     mem_limit: 1g
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 20s
+  executor:
+    build:
+      context: .
+      dockerfile: Dockerfile.executor
+    restart: unless-stopped
+    init: true
+    ports:
+      - '127.0.0.1:3199:3199'
+    environment:
+      LOOP_EXECUTOR_PORT: 3199
+      LOOP_EXECUTOR_TOKEN_FILE: /run/secrets/loop_executor_token
+    secrets:
+      - loop_executor_token
+    volumes:
+      - executor-workspaces:/workspace
+      - executor-state:/state
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /run/loop-executor:size=1m,mode=0700,uid=0,gid=0
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+      - CHOWN
+      - SETUID
+      - SETGID
+    pids_limit: 64
+    mem_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3199/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
 
 secrets:
   loop_auth_token:
-    file: ./secrets/loop_auth_token
+    file: ${LOOP_AUTH_TOKEN_PATH:-./secrets/loop_auth_token}
+  loop_executor_token:
+    file: ${LOOP_EXECUTOR_TOKEN_PATH:-./secrets/loop_executor_token}
 
 volumes:
   harness-data:
+  executor-workspaces:
+  executor-state:

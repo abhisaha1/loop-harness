@@ -1,8 +1,17 @@
 import type { Hono } from 'hono';
 import type { Provider } from '../providers';
 import { planDraft } from '../planner';
+import type { CapabilityRegistry } from '../executor/registry';
+import type { SkillLibrary } from '../skills';
+import type { AgentProvider } from '../planner';
 
-export function registerPlanRoutes(app: Hono, planner?: Provider) {
+export function registerPlanRoutes(
+  app: Hono,
+  planner?: Provider,
+  capabilities?: CapabilityRegistry,
+  skills?: SkillLibrary,
+  agentProvider: AgentProvider = 'mock',
+) {
   let running = false;
   app.post('/api/plan', async (c) => {
     if (!planner) return c.json({ error: 'Planning provider not configured' }, 503);
@@ -11,7 +20,13 @@ export function registerPlanRoutes(app: Hono, planner?: Provider) {
     if (running) return c.json({ error: 'Planning slot busy' }, 409);
     running = true;
     try {
-      return c.json(await planDraft(body.goal, planner, AbortSignal.timeout(60000)));
+      return c.json(
+        await planDraft(body.goal, planner, AbortSignal.timeout(60000), {
+          agentProvider,
+          capabilities: capabilities?.list() ?? [],
+          skills: (await skills?.list()) ?? [],
+        }),
+      );
     } catch (error) {
       const reason = error instanceof Error ? error.message : '';
       const status = reason.includes('credit limit')
