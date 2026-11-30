@@ -121,6 +121,9 @@ export function SkillsDialog({
                   <div className="font-medium">{skill.name}</div>
                   <p className="text-xs text-muted">{skill.description}</p>
                   <p className="mt-1 truncate text-[11px] text-muted">{skill.path}</p>
+                  {skill.tools.length > 0 && (
+                    <p className="text-[11px] text-muted">Needs tools: {skill.tools.join(', ')}</p>
+                  )}
                 </div>
                 <Button size="sm" disabled={busy || installed} onClick={() => void install(skill)}>
                   {installed ? 'Installed' : 'Install'}
@@ -142,6 +145,9 @@ export function SkillsDialog({
               <div className="min-w-0">
                 <div className="font-medium">{skill.name}</div>
                 <p className="text-xs text-muted">{skill.description}</p>
+                {skill.tools.length > 0 && (
+                  <p className="text-[11px] text-muted">Needs tools: {skill.tools.join(', ')}</p>
+                )}
               </div>
               <Button
                 size="sm"

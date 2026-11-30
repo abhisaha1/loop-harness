@@ -5,6 +5,7 @@ export type SkillSummary = {
   id: string;
   name: string;
   description: string;
+  tools: string[];
   source: string;
   path: string;
   revision: string;
@@ -18,6 +19,7 @@ export type ExecutorCapability = {
   id: string;
   name: string;
   description: string;
+  tools: string[];
   available: boolean;
 };
 

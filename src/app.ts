@@ -32,6 +32,7 @@ import { registerExecutorRoutes } from './routes/executor';
 import { createWorkerClient } from './executor/worker-client';
 import { scriptTools } from './executor/scripts';
 import { readFileSync } from 'node:fs';
+import type { AgentProvider } from './planner';
 
 export function createApp(
   store: ReturnType<typeof openVersions>,
@@ -49,6 +50,7 @@ export function createApp(
   openCode?: OpenCodeProvider,
   providerSettings?: ReturnType<typeof openProviderSettings>,
   executorCapabilities = capabilities,
+  agentProvider: AgentProvider = 'mock',
 ) {
   const app = new Hono();
   app.get('/api/health', (c) => c.json({ status: 'ok' }));
@@ -62,7 +64,7 @@ export function createApp(
   if (hermes && (!token || token === hermes.token))
     throw Error('Hermes requires a separate read-only token');
   app.use('/api/*', authMiddleware(token, hermes));
-  registerPlanRoutes(app, planner);
+  registerPlanRoutes(app, planner, executorCapabilities, skills, agentProvider);
   if (openCode && providerSettings) registerProviderSettingsRoutes(app, openCode, providerSettings);
   registerWorkflowRoutes(app, store, execution?.runtime);
   registerPreviewRoutes(app, store, history);
@@ -87,6 +89,11 @@ export const history = openRunHistory(databasePath);
 const token = loadAuthToken();
 const hermes = loadHermesReadAccess();
 const aiProvider = process.env.LOOP_AI_PROVIDER ?? '';
+const configuredAgentProvider = process.env.LOOP_EXEC_PROVIDER ?? aiProvider;
+const agentProvider: AgentProvider =
+  configuredAgentProvider === 'codex' || configuredAgentProvider === 'opencode'
+    ? configuredAgentProvider
+    : 'mock';
 const providerSettings = openProviderSettings(databasePath);
 const opencode = openCodeProvider({
   apiKey: process.env.OPENCODE_API_KEY ?? '',
@@ -114,6 +121,7 @@ export const capabilities = createCapabilityRegistry([
     id: 'browser',
     name: 'Interactive browser',
     description: 'Control a separate pinned tab in the shared CDP browser.',
+    tools: ['Bash'],
     available: browserConfigured,
     createTools: (context) => [
       browserTool({
@@ -129,6 +137,7 @@ export const capabilities = createCapabilityRegistry([
     name: 'Scripts and workspace',
     description:
       'Read and write workflow files, install project packages, and run commands in a locked-down worker.',
+    tools: ['workspace_list', 'workspace_read', 'workspace_write', 'run_command'],
     available: Boolean(worker),
     createTools: (context) => {
       if (!worker) throw Error('Script worker is not configured.');
@@ -187,4 +196,5 @@ export const app = createApp(
   opencode,
   providerSettings,
   capabilities,
+  agentProvider,
 );

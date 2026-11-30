@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { declaredSkillTools } from './skill-tools';
 
 export type SkillSummary = {
   id: string;
   name: string;
   description: string;
+  tools: string[];
   source: string;
   path: string;
   revision: string;
@@ -15,7 +17,7 @@ export type SkillListing = Omit<SkillSummary, 'id' | 'installedAt' | 'revision'>
   ref: string;
   revision: string;
 };
-type StoredSkill = SkillSummary & { content: string; ref: string };
+type StoredSkill = Omit<SkillSummary, 'tools'> & { content: string; ref: string };
 type GithubResponse = {
   private?: boolean;
   default_branch?: string;
@@ -67,7 +69,7 @@ function metadata(content: string, path: string) {
   };
   const name = field('name') || path.split('/').at(-2) || 'Installed skill';
   const description = field('description') || 'No description provided.';
-  return { name, description };
+  return { name, description, tools: declaredSkillTools(content) };
 }
 
 export function openSkillLibrary(directory: string) {
@@ -93,7 +95,7 @@ export function openSkillLibrary(directory: string) {
           if (doc.encoding === 'base64' && typeof doc.content === 'string')
             content = Buffer.from(doc.content.replace(/\s/g, ''), 'base64').toString('utf8');
         } catch {
-          // Keep the skill discoverable by its folder name when metadata can't be read.
+          content = '';
         }
         return {
           ...metadata(content, entry.path),
@@ -187,6 +189,7 @@ function summary(skill: StoredSkill): SkillSummary {
     id: skill.id,
     name: skill.name,
     description: skill.description,
+    tools: declaredSkillTools(skill.content),
     source: skill.source,
     path: skill.path,
     revision: skill.revision,

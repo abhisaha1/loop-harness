@@ -10,6 +10,7 @@ export type CapabilityImplementation = {
   id: string;
   name: string;
   description: string;
+  tools: string[];
   available: boolean;
   createTools(context: CapabilityContext): ProviderTool[];
 };
@@ -19,10 +20,11 @@ export function createCapabilityRegistry(implementations: CapabilityImplementati
   if (registered.size !== implementations.length) throw Error('Duplicate capability ID');
   return {
     list: () =>
-      implementations.map(({ id, name, description, available }) => ({
+      implementations.map(({ id, name, description, tools, available }) => ({
         id,
         name,
         description,
+        tools,
         available,
       })),
     validate(ids: string[]) {
