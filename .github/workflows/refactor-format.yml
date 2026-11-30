@@ -24,4 +24,8 @@ jobs:
             git commit -m 'Format source with Prettier'
             git push origin HEAD:issue-refactor-readable
           fi
+      - run: pnpm format:check
       - run: pnpm size:check
+      - run: pnpm build
+      - run: pnpm lint
+      - run: pnpm test
