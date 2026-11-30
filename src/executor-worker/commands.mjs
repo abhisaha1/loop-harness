@@ -1,20 +1,9 @@
 import { spawn } from 'node:child_process';
 import { mkdir, chown, chmod } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
+import { builtInCommands, runtimePath } from './runtimes.mjs';
 import { safeWorkspacePath, workspaceSize } from './workspace.mjs';
 
-const commands = new Set([
-  'node',
-  'npm',
-  'npx',
-  'python3',
-  'pip3',
-  'bash',
-  'sh',
-  'git',
-  'curl',
-  'wget',
-]);
 const outputLimit = 8 * 1024;
 const workspaceLimit = 256 * 1024 * 1024;
 
@@ -26,7 +15,13 @@ export async function runCommand(input, workspace) {
       throw Error('Command arguments must be strings shorter than 2048 characters.');
     return value;
   });
-  if (!commands.has(basename(argv[0]))) throw Error('Command is not in the executor allowlist.');
+  if (!builtInCommands.has(basename(argv[0]))) {
+    if (!/^[a-z][a-z0-9_-]{0,39}$/.test(argv[0]))
+      throw Error('Use an installed runtime by its command name.');
+    const installed = await runtimePath(argv[0]);
+    if (!installed) throw Error('Runtime missing: ' + argv[0] + '. Install it in Loop Harness.');
+    argv[0] = installed;
+  }
   const cwd = await safeWorkspacePath(workspace.dir, input.cwd ?? '.', true, true);
   const env = await commandEnvironment(workspace);
   const redactions = addSecrets(input.secrets, env);

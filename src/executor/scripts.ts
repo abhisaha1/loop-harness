@@ -68,7 +68,7 @@ export function scriptTools(options: {
     ),
     tool(
       'run_command',
-      'Run an argv command in the private script workspace. Use npm, node, python3, pip3, git, curl, wget, bash, or sh. Commands have no Loop credentials unless a secret is explicitly selected for this step.',
+      'Run an argv command in the private script workspace. Use npm, node, python3, pip3, git, curl, wget, bash, sh, or a runtime installed in the Loop Harness UI. Invoke installed runtimes directly by command name. Commands have no Loop credentials unless a secret is explicitly selected for this step.',
       {
         type: 'object',
         properties: {
@@ -117,8 +117,8 @@ function tool(
     description,
     parameters,
     eventResult,
-    onEvent: (_summary, result) =>
-      onEvent?.(name + ' completed.' + (eventResult && result ? ' ' + result.slice(0, 650) : '')),
+    onEvent: (summary, result) =>
+      onEvent?.(summary + (eventResult && result ? ' ' + result.slice(0, 650) : '')),
     async execute(input, signal) {
       if (!input || typeof input !== 'object' || Array.isArray(input))
         throw Error('Tool input must be an object.');
