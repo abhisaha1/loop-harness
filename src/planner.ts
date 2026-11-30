@@ -21,7 +21,10 @@ export async function planDraft(goal: string, provider: Provider, signal: AbortS
     status: 'draft',
     schedule: { type: 'manual' },
   });
-  if (graph.nodes.length > 4 || graph.nodes.some((n) => n.type !== 'agent' || n.provider !== 'mock'))
+  if (
+    graph.nodes.length > 4 ||
+    graph.nodes.some((n) => n.type !== 'agent' || n.provider !== 'mock')
+  )
     throw Error('Planner must return at most four mock agent nodes');
   return graph;
 }
