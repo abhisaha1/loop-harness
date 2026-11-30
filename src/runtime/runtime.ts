@@ -76,6 +76,7 @@ export function createRuntime(
         async (id) => (await options.skills?.get(id))?.content,
         options.handoffs,
         options.memory,
+        artifacts,
       )
         .catch(() => {
           queue.transition(claim.id, claim.lease, 'blocked');

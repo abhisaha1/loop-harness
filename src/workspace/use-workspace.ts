@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
-import { useNodesState, useEdgesState, type Connection } from '@xyflow/react';
+import { useNodesState, useEdgesState } from '@xyflow/react';
 import type { Workflow } from '../../packages/shared/index';
 import { initialNodes, initialEdges } from './initial-graph';
 import { listSkills, type SavedWorkflow, type SkillSummary } from './api';
-import { newJob, savedGraphToNodes, type NewStep } from './saved-graph';
+import { savedGraphToNodes } from './saved-graph';
 import { useRunHistory } from './use-run-history';
-import { connectWorkflowSteps, insertWorkflowStep } from './graph-editing';
 import { createWorkflowActions } from './use-workflow-actions';
+import { useWorkflowNavigation } from './use-workflow-navigation';
+import { useWorkflowGraph } from './use-workflow-graph';
 export function useWorkspace() {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const history = useRunHistory();
@@ -38,21 +39,13 @@ export function useWorkspace() {
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
     [events, setEvents] = useState<{ nodeId: string; state: string; summary: string }[]>([]);
-  useEffect(() => {
-    fetch('/api/workflows')
-      .then(async (r) => {
-        if (!r.ok) throw Error('API unavailable');
-        setSaved(await r.json());
-      })
-      .catch(() => setMessage('Workflow API unavailable'));
-  }, []);
   async function refreshSkills() {
     setSkills(await listSkills());
   }
   useEffect(() => {
     void refreshSkills().catch(() => setMessage('Skill library unavailable'));
   }, []);
-  function load(item: SavedWorkflow) {
+  function load(item: SavedWorkflow, navigate = true) {
     const g = item.graph;
     setSelectedWorkflow(item.version ? item : undefined);
     history.selectWorkflow(g.id);
@@ -76,7 +69,27 @@ export function useWorkspace() {
     setEvents([]);
     setNav(false);
     setMessage('');
+    if (navigate) navigateTo(item.version ? g.id : undefined);
   }
+  function reset() {
+    history.selectWorkflow('');
+    setSelectedWorkflow(undefined);
+    setGoal('Discover important AI developments worth reading.');
+    setMetric({ name: 'relevance', direction: 'maximize' });
+    setName('AI reading inbox');
+    setNodes(initialNodes);
+    setEdges(initialEdges);
+    setInstructions({
+      research: 'Find relevant developments from trusted sources.',
+      synthesize: 'Summarize findings into concise reading items.',
+      evaluate: 'Check relevance and evidence quality.',
+    });
+    setSelected('research');
+    setSchedule({ type: 'manual' });
+    setEvents([]);
+    setMessage('');
+  }
+  useWorkflowNavigation({ saved, setSaved, load, empty, reset, setMessage });
   const { save, generate } = createWorkflowActions({
     goal,
     metric,
@@ -97,11 +110,7 @@ export function useWorkspace() {
     load,
   });
   const active = nodes.find((n) => n.id === selected);
-  function connect(c: Connection) {
-    const conditional = nodes.find((node) => node.id === c.source)?.data.spec?.type === 'condition';
-    setEdges((items) => connectWorkflowSteps(items, c.source, c.target, conditional));
-  }
-  function empty() {
+  function empty(navigate = true) {
     history.selectWorkflow('');
     setSelectedWorkflow(undefined);
     setEvents([]);
@@ -112,36 +121,18 @@ export function useWorkspace() {
     setEdges([]);
     setSelected('');
     setCreating(false);
+    if (navigate) navigateTo(undefined);
   }
-  function add(step: NewStep) {
-    const job = newJob(step, nodes.length);
-    const source = nodes.find((node) => node.id === selected);
-    setNodes((items) => [...items, job]);
-    if (source) {
-      const conditional = source.data.spec?.type === 'condition';
-      setEdges((items) => insertWorkflowStep(items, source.id, job.id, conditional));
-    }
-    setSelected(job.id);
-    setInspect(true);
-    setMessage(
-      source ? `Added ${job.data.label} after ${source.data.label}.` : `Added ${job.data.label}.`,
-    );
-  }
-  function removeStep(id: string) {
-    setNodes((items) => items.filter((node) => node.id !== id));
-    setEdges((items) => items.filter((edge) => edge.source !== id && edge.target !== id));
-    setInstructions((items) => {
-      const next = { ...items };
-      delete next[id];
-      return next;
-    });
-    setSelected('');
-    setInspect(false);
-    setMessage('Step removed.');
-  }
-  function removeEdge(id: string) {
-    setEdges((items) => items.filter((edge) => edge.id !== id));
-  }
+  const graphActions = useWorkflowGraph({
+    nodes,
+    selected,
+    setNodes,
+    setInstructions,
+    setEdges,
+    setSelected,
+    setInspect,
+    setMessage,
+  });
   return {
     nodes,
     setNodes,
@@ -186,13 +177,15 @@ export function useWorkspace() {
     load,
     save,
     active,
-    connect,
-    removeStep,
-    removeEdge,
+    ...graphActions,
     empty,
     generate,
-    add,
     ...history,
   };
+}
+
+function navigateTo(workflowId?: string) {
+  const path = workflowId ? '/workflows/' + encodeURIComponent(workflowId) : '/workflows/new';
+  if (window.location.pathname !== path) window.history.pushState({}, '', path);
 }
 export type WorkspaceState = ReturnType<typeof useWorkspace>;
