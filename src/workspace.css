@@ -1,0 +1,19 @@
+@import "tailwindcss";
+@theme inline {
+ --color-background:#151619;
+ --color-sidebar:#1b1c20;
+ --color-foreground:#e8e8ed;
+ --color-muted:#9899a3;
+ --color-primary:#7772d4;
+ --color-primary-foreground:#fff;
+ --color-secondary:#26272d;
+ --color-secondary-foreground:#e8e8ed;
+ --color-accent:#292a31;
+ --color-border:#303138;
+ --color-ring:#8984e9;
+}
+:root{color-scheme:dark;font-family:'Geist Variable',system-ui,sans-serif;font-size:14px}
+body{margin:0;background:#151619}
+button:not(:disabled){cursor:pointer}
+.react-flow{--xy-background-color:#151619;--xy-controls-button-background-color:#24252a;--xy-controls-button-border-color:#36373d;--xy-edge-label-background-color:#202126;--xy-edge-label-color:#a6a2ee}
+.react-flow__handle{width:7px;height:7px;background:#a09cce;border:1px solid #25252c}
