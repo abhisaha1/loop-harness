@@ -3,10 +3,17 @@ import { getCookie } from 'hono/cookie';
 import { openVersions } from './versions';
 import { registerWorkflowRoutes } from './routes/workflows';
 import { registerPreviewRoutes } from './routes/preview';
+import { registerRunRoutes } from './routes/runs';
+import { openRunHistory } from './run-history';
+import { registerNewsroomRoutes } from './routes/newsroom';
 import { authMiddleware, loadAuthToken, verifySession } from './auth';
 import { registerSessionRoutes } from './session';
 
-export function createApp(store: ReturnType<typeof openVersions>, token?: string) {
+export function createApp(
+  store: ReturnType<typeof openVersions>,
+  history = openRunHistory(process.env.LOOP_DB_PATH ?? ':memory:'),
+  token?: string,
+) {
   const app = new Hono();
   app.get('/api/health', (c) => c.json({ status: 'ok' }));
   registerSessionRoutes(app, token);
@@ -18,9 +25,13 @@ export function createApp(store: ReturnType<typeof openVersions>, token?: string
   });
   app.use('/api/*', authMiddleware(token));
   registerWorkflowRoutes(app, store);
-  registerPreviewRoutes(app, store);
+  registerPreviewRoutes(app, store, history);
+  registerRunRoutes(app, history);
+  registerNewsroomRoutes(app);
   return app;
 }
 
-export const store = openVersions(process.env.LOOP_DB_PATH ?? ':memory:');
-export const app = createApp(store, loadAuthToken());
+const databasePath = process.env.LOOP_DB_PATH ?? ':memory:';
+export const store = openVersions(databasePath);
+export const history = openRunHistory(databasePath);
+export const app = createApp(store, history, loadAuthToken());
