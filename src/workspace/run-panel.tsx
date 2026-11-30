@@ -33,7 +33,20 @@ export function RunPanel({
             {event.nodeId} · {event.state}
           </strong>
           <div className="text-muted">{event.summary}</div>
-          {event.artifacts.length > 0 && <div>Artifacts: {event.artifacts.join(', ')}</div>}
+          {event.artifacts.map((id) => (
+            <a
+              className="mr-2 underline"
+              key={id}
+              href={
+                '/api/workflows/' +
+                encodeURIComponent(currentRun?.workflowId ?? '') +
+                '/artifacts/' +
+                encodeURIComponent(id)
+              }
+            >
+              Download artifact
+            </a>
+          ))}
         </div>
       ))}
     </section>

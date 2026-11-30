@@ -1,4 +1,7 @@
 import { workflow, type Workflow } from '../packages/shared/index';
+import type { z } from 'zod';
+import { node } from '../packages/shared/nodes';
+import type { LoopState } from './loop';
 import { mockProvider, type Provider } from './providers';
 export type Cursor = {
   version: string;
@@ -8,10 +11,22 @@ export type Cursor = {
   score?: number;
   steps: number;
   resumeAt?: number;
+  outputs?: Record<string, string[]>;
+  loop?: LoopState;
+};
+export type ActionNode = Extract<z.infer<typeof node>, { type: 'action' }>;
+export type ActionResult = {
+  summary: string;
+  status?: 'failed' | 'blocked' | 'cancelled';
+  success?: boolean;
+  score?: number;
+  artifacts?: string[];
+  outcome?: string;
 };
 export type Step = {
   state: 'ready' | 'waiting' | 'boundary' | 'succeeded' | 'failed' | 'blocked' | 'cancelled';
   cursor: Cursor;
+  action?: ActionResult;
 };
 export function start(graph: Workflow, version: string): Cursor {
   const w = workflow.parse(graph);
@@ -25,6 +40,7 @@ export async function step(
   options: {
     now: number;
     signal: AbortSignal;
+    action?: (node: ActionNode, cursor: Cursor) => Promise<ActionResult>;
     providers?: Partial<Record<'mock' | 'codex' | 'opencode', Provider>>;
   },
 ): Promise<Step> {
@@ -36,6 +52,7 @@ export async function step(
   if (!n) throw new Error('Unknown node');
   let next = { ...cursor };
   let branch: 'always' | 'true' | 'false' = 'always';
+  let action: ActionResult | undefined;
   if (n.type === 'timer') {
     if (next.resumeAt === undefined)
       return { state: 'waiting', cursor: { ...next, resumeAt: options.now + n.seconds * 1000 } };
@@ -68,11 +85,20 @@ export async function step(
           (p.operator === 'gte' ? actual >= p.value : actual <= p.value);
     branch = matches ? 'true' : 'false';
   } else {
-    return { state: 'blocked', cursor };
+    if (!options.action) return { state: 'blocked', cursor };
+    action = await options.action(n, next);
+    next = {
+      ...next,
+      success: action.success ?? !action.status,
+      summary: action.summary.slice(0, 4000),
+      score: action.score ?? next.score,
+      outputs: { ...next.outputs, [n.id]: action.artifacts ?? [] },
+    };
+    if (action.status) return { state: action.status, cursor: next, action };
   }
   next.steps++;
   const edge = w.edges.find((e) => e.from === n.id && e.when === branch);
-  if (!edge) return { state: 'succeeded', cursor: next };
+  if (!edge) return { state: 'succeeded', cursor: next, action };
   next.nodeId = edge.to;
-  return { state: edge.to === w.entry ? 'boundary' : 'ready', cursor: next };
+  return { state: edge.to === w.entry ? 'boundary' : 'ready', cursor: next, action };
 }

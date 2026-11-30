@@ -1,3 +1,4 @@
+import { openRuntimeQueue } from './runtime/queue';
 import { claimRun } from './scheduler/claim';
 import { initializeScheduler } from './scheduler/schema';
 import { DatabaseSync } from 'node:sqlite';
@@ -32,6 +33,7 @@ export function openScheduler(path: string) {
     );
   }
   return {
+    runtime: openRuntimeQueue(db),
     register,
     enqueue,
     claim,

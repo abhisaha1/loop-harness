@@ -1,0 +1,143 @@
+import type { Workflow } from '../../packages/shared/index';
+import { actionInputs } from '../../packages/shared/action-input';
+import type { openArtifacts } from '../artifacts';
+import type { openRunHistory } from '../run-history';
+import type { openVersions } from '../versions';
+import type { openScheduler } from '../scheduler';
+import type { Provider } from '../providers';
+import type { createGoogleCollector } from '../connectors/google';
+import type { Newsroom } from '../connectors/newsroom';
+import { createActions } from './actions';
+import { executeClaim } from './run';
+
+export function createRuntime(
+  versions: ReturnType<typeof openVersions>,
+  history: ReturnType<typeof openRunHistory>,
+  queue: ReturnType<typeof openScheduler>,
+  artifacts: ReturnType<typeof openArtifacts>,
+  options: {
+    providers?: Partial<Record<'mock' | 'codex' | 'opencode', Provider>>;
+    collect?: ReturnType<typeof createGoogleCollector>;
+    newsroom?: Newsroom;
+  } = {},
+) {
+  const actions = createActions(artifacts, options.collect, options.newsroom);
+  for (const id of queue.runtime.interrupt()) {
+    const receipt = history.get(id);
+    if (receipt?.state === 'running' || receipt?.state === 'waiting') {
+      history.record(
+        id,
+        {
+          nodeId: receipt.currentNode ?? 'recovery',
+          state: 'interrupted',
+          occurredAt: Date.now(),
+          artifacts: [],
+          summary: 'Run interrupted. Review external receipts before starting a new run.',
+        },
+        'blocked',
+      );
+    }
+  }
+  let active: Promise<void> | undefined;
+  let closed = false;
+
+  function tick() {
+    if (closed || active) return;
+    try {
+      const now = Date.now();
+      for (const { version, graph } of versions.list()) {
+        if (graph.status !== 'active') continue;
+        queue.runtime.register(graph, version, now);
+        queue.runtime.enqueue(graph, now, false);
+      }
+      const claim = queue.claim(now);
+      if (!claim) return;
+      const details = queue.runtime.get(claim.id);
+      const graph = details && versions.get(claim.workflowId, details.version);
+      if (!graph || !details) {
+        queue.transition(claim.id, claim.lease, 'blocked');
+        return;
+      }
+      active = executeClaim(
+        claim,
+        graph,
+        details.version,
+        details.cursor,
+        history,
+        queue,
+        actions,
+        options.providers ?? {},
+      )
+        .catch(() => {
+          queue.transition(claim.id, claim.lease, 'blocked');
+          console.error('Workflow run could not save a receipt');
+        })
+        .finally(() => {
+          active = undefined;
+        });
+    } catch {
+      console.error('Workflow scheduler could not dispatch');
+    }
+  }
+
+  function validate(graph: Workflow) {
+    if (graph.schedule.type === 'cron')
+      throw Error('Use a manual, daily, interval or continuous schedule');
+    for (const node of graph.nodes) {
+      if (node.type === 'agent' && node.provider !== 'mock' && !options.providers?.[node.provider])
+        throw Error('Provider unavailable for step ' + node.id);
+      if (node.type !== 'action') continue;
+      if (!actions.capabilities[node.action])
+        throw Error('Connector unavailable for step ' + node.id);
+      if (
+        node.action === 'newsroom_run' &&
+        node.input.mode === 'publish' &&
+        !options.newsroom?.allowsPublish
+      )
+        throw Error('Publishing is disabled for step ' + node.id);
+      if (!actionInputs[node.action].safeParse(node.input).success)
+        throw Error('Check inputs for step ' + node.id);
+      if (
+        node.action === 'search_opportunity' &&
+        !graph.nodes.some(
+          (source) =>
+            source.id === node.input.source &&
+            source.type === 'action' &&
+            source.action === 'google_report',
+        )
+      )
+        throw Error('Select a Google report step for ' + node.id);
+    }
+  }
+  function enqueue(id: string) {
+    const version = versions.head(id);
+    const graph = version && versions.get(id, version);
+    if (!version || !graph || graph.status !== 'active') return;
+    queue.runtime.register(graph, version, Date.now());
+    const run = queue.runtime.enqueue(graph, Date.now(), true);
+    tick();
+    return run;
+  }
+  const timer = setInterval(tick, 1000);
+  timer.unref();
+  return {
+    capabilities: actions.capabilities,
+    validate,
+    enqueue,
+    state: queue.runtime.state,
+    apply(graph: Workflow, version: string) {
+      queue.runtime.register(graph, version, Date.now());
+    },
+    pause(id: string, paused: boolean) {
+      queue.pause(id, paused);
+    },
+    async close() {
+      if (closed) return;
+      closed = true;
+      clearInterval(timer);
+      await active;
+      queue.close();
+      artifacts.close();
+    },
+  };
+}

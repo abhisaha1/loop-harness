@@ -25,6 +25,7 @@ services:
       - DAC_OVERRIDE
       - SETUID
       - SETGID
+      - KILL
     pids_limit: 128
     mem_limit: 1g
     healthcheck:

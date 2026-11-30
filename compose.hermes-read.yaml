@@ -1,0 +1,11 @@
+services:
+  harness:
+    environment:
+      LOOP_HERMES_READ_TOKEN_FILE: /run/secrets/hermes-read-token
+      LOOP_HERMES_WORKFLOW_ID: ${LOOP_HERMES_WORKFLOW_ID:?Set the workflow ID Hermes may read}
+    secrets:
+      - hermes_read_token
+
+secrets:
+  hermes_read_token:
+    file: ${LOOP_HERMES_READ_TOKEN_FILE:?Set the path to a separate read-only Hermes token}

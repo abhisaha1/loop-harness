@@ -1,0 +1,18 @@
+services:
+  harness:
+    environment:
+      LOOP_LETTERPAD_NEWSROOM_DIR: /opt/letterpad-newsroom
+      LOOP_LETTERPAD_NEWSROOM_ENV_FILE: /run/secrets/letterpad-newsroom
+      LOOP_LETTERPAD_NEWSROOM_DB: /newsroom-data/newsroom.sqlite
+      LOOP_LETTERPAD_NEWSROOM_MODE: ${LOOP_LETTERPAD_NEWSROOM_MODE:?Choose draft or publish explicitly}
+      NEWSROOM_LEDGER_PATH: /newsroom-data/newsroom.sqlite
+    volumes:
+      - ${LOOP_LETTERPAD_NEWSROOM_DIR:?Set the installed Newsroom worker directory}:/opt/letterpad-newsroom:ro
+      - ${LOOP_LETTERPAD_NEWSROOM_STATE:?Set the existing Newsroom state directory}:/newsroom-data
+    secrets:
+      - letterpad_newsroom
+    stop_grace_period: 11m
+
+secrets:
+  letterpad_newsroom:
+    file: ${LOOP_LETTERPAD_NEWSROOM_ENV_FILE:?Set the path to the private Newsroom environment file}

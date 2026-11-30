@@ -82,7 +82,6 @@ export function Sidebar({
           <div className="flex items-center gap-2 text-foreground">
             <span className="size-1.5 rounded-full bg-emerald-400" /> Local workspace
           </div>
-          <div className="mt-2">Local mock preview</div>
         </div>
       </aside>
     </>

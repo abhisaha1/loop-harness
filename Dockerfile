@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:22-bookworm-slim AS build
+FROM node:24-bookworm-slim AS build
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-workspace.yaml ./
@@ -8,7 +8,7 @@ RUN pnpm install --no-frozen-lockfile
 COPY . .
 RUN pnpm build
 
-FROM node:22-bookworm-slim
+FROM node:24-bookworm-slim
 ENV NODE_ENV=production LOOP_HOST=0.0.0.0 LOOP_PORT=3000 LOOP_DB_PATH=/data/loop.sqlite LOOP_ARTIFACT_DIR=/data/artifacts
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends gosu \

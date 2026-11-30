@@ -1,3 +1,5 @@
+import { StepFields } from './step-fields';
+import { ActionFields } from './action-fields';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Textarea } from '../components/ui/textarea';
@@ -14,6 +16,7 @@ export function JobInspector({
   selected,
   instructions,
   setInstructions,
+  nodes,
 }: WorkspaceState) {
   return (
     <>
@@ -80,22 +83,68 @@ export function JobInspector({
                       }
                     />
                   </label>
-                  <label className="block text-muted">
-                    Instructions
-                    <Textarea
-                      className="mt-2"
-                      rows={5}
-                      value={instructions[selected] ?? ''}
-                      onChange={(e) =>
-                        setInstructions((v) => ({ ...v, [selected]: e.target.value }))
+                  {active.data.spec?.type === 'action' ? (
+                    <ActionFields
+                      node={active.data.spec}
+                      nodes={nodes}
+                      change={(key, value) =>
+                        setNodes((items) =>
+                          items.map((item) => {
+                            const spec = item.data.spec;
+                            if (item.id !== selected || spec?.type !== 'action') return item;
+                            return {
+                              ...item,
+                              data: {
+                                ...item.data,
+                                spec: { ...spec, input: { ...spec.input, [key]: value } },
+                              },
+                            };
+                          }),
+                        )
                       }
                     />
-                  </label>
+                  ) : (
+                    (!active.data.spec || active.data.spec.type === 'agent') && (
+                      <label className="block text-muted">
+                        Instructions
+                        <Textarea
+                          className="mt-2"
+                          rows={5}
+                          value={instructions[selected] ?? ''}
+                          onChange={(e) =>
+                            setInstructions((v) => ({ ...v, [selected]: e.target.value }))
+                          }
+                        />
+                      </label>
+                    )
+                  )}
+                  {active.data.spec && active.data.spec.type !== 'action' && (
+                    <StepFields
+                      node={active.data.spec}
+                      change={(spec) =>
+                        setNodes((items) =>
+                          items.map((item) =>
+                            item.id === selected
+                              ? {
+                                  ...item,
+                                  data: {
+                                    ...item.data,
+                                    spec,
+                                    provider:
+                                      spec.type === 'agent' ? spec.provider : item.data.provider,
+                                  },
+                                }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  )}
                   <div className="flex justify-between text-muted">
-                    Provider <span className="text-foreground">Mock</span>
+                    Provider <span className="text-foreground">{active.data.provider}</span>
                   </div>
                   <div className="flex justify-between text-muted">
-                    Job type <span className="text-foreground">Agent</span>
+                    Job type <span className="text-foreground">{active.data.kind}</span>
                   </div>
                   <Button disabled variant="outline" className="w-full">
                     <Play size={13} /> Run standalone

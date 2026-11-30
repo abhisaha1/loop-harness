@@ -20,7 +20,13 @@ export const node = z.discriminatedUnion('type', [
   z.object({
     id,
     type: z.literal('action'),
-    action: z.enum(['write_artifact', 'record_note']),
+    action: z.enum([
+      'write_artifact',
+      'record_note',
+      'google_report',
+      'search_opportunity',
+      'newsroom_run',
+    ]),
     input: z.record(z.unknown()),
   }),
 ]);

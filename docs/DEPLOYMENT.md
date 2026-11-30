@@ -65,8 +65,8 @@ consistent `VACUUM INTO` or backup API rather than copying the active DB.
 The application runs as a non-root account with no Docker socket access,
 a 1 GiB memory ceiling and a health check. A brief root bootstrap reads the
 mode-0600 host secret, writes a root-owned, app-group-readable runtime copy,
-and drops privileges. Only CHOWN, DAC_OVERRIDE, SETUID and SETGID are
-available during that bootstrap.
+and drops privileges. Only CHOWN, DAC_OVERRIDE, SETUID, SETGID and KILL are
+available. The init process uses KILL to forward shutdown signals to the non-root worker.
 The health endpoint is intentionally unauthenticated so Docker can probe
 the service; it contains no private data. Production startup fails without
 a token at least 32 characters long. No optional paid provider is enabled.
@@ -79,3 +79,58 @@ CI runs unit tests and Docker Compose smoke tests on x64 and ARM64. The
 Compose test creates a workflow, runs a mock preview and checks workflow and run history persistence after a restart.
 **On-device Pi 5 startup/restart and measured memory/CPU usage** are still
 required before claiming hardware certification.
+
+## Workflow runtime
+
+The deployed API and canvas can save drafts, activate a saved version, run it
+manually, and pause or resume dispatch. Choose a daily time and IANA time zone,
+an interval, continuous mode, or manual execution in the editor. The canvas
+shows run receipts and links to step artifacts. Start with one Loop Harness
+instance per SQLite database. Interrupted running steps are blocked on
+restart. Waiting timer steps resume from their saved cursor.
+
+### Optional Google and Newsroom actions
+
+To use Google reports, store read-only OAuth credentials in
+`$LOOP_GOOGLE_CREDENTIALS/{search-console,adsense}/{token,client}.json`.
+Use Google's installed-client JSON format and exact `webmasters.readonly`
+and `adsense.readonly` grants. Set `LOOP_ADSENSE_ACCOUNT` to the
+publisher resource `accounts/pub-…`. Start the optional connector overlay:
+
+```sh
+docker compose -f compose.yaml -f compose.google.yaml up -d --build
+```
+
+Create and connect **Google reports**, **Search opportunity**, and optionally
+**Run Newsroom** actions as needed. Enter the reporting domain on the Google
+step and select that step as the source on Search opportunity. Google reports
+can stop the workflow when data is incomplete. Search opportunity saves a
+brief when a page and query meet the thresholds you set. Configure the
+workflow's cadence in the editor and explicitly activate the saved graph.
+The app creates no workflows or schedules on installation.
+
+For the Newsroom action, install a pinned [Letterpad Newsroom worker](https://github.com/connectors/newsroom)
+revision with Node 24 dependencies in `LOOP_LETTERPAD_NEWSROOM_DIR`.
+Provide its private environment file at `LOOP_LETTERPAD_NEWSROOM_ENV_FILE`
+and persistent ledger directory at `LOOP_LETTERPAD_NEWSROOM_STATE`. The
+container's `loop` user needs read access to the worker directory and write
+access to the ledger directory and SQLite sidecars. Keep the same ledger at
+cutover to retain duplicate checks, the cap, and remote-draft recovery.
+The worker selects and reviews stories from its own configured sources.
+Its OpenAI API charges can apply when a workflow dispatches the action.
+
+Set `LOOP_LETTERPAD_NEWSROOM_MODE=draft` initially. This deployment setting
+caps worker permissions. A workflow can request publishing only when the
+deployment also allows `publish`.
+
+```sh
+docker compose -f compose.yaml -f compose.google.yaml -f compose.newsroom.yaml up -d --build
+```
+
+### Hermes read access
+
+Generate a separate random token and mount it with
+`-f compose.hermes-read.yaml`. Set `LOOP_HERMES_READ_TOKEN_FILE` to the
+host's token file and `LOOP_HERMES_WORKFLOW_ID` to a saved workflow's ID.
+Hermes can read that workflow's run receipts, artifacts, and schedule status
+using its bearer token. The token grants no login or dispatch permissions.
