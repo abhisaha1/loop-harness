@@ -4,6 +4,7 @@ import { registerWorkflowRoutes } from './routes/workflows';
 import { registerPreviewRoutes } from './routes/preview';
 import { registerRunRoutes } from './routes/runs';
 import { openRunHistory } from './run-history';
+import { registerNewsroomRoutes } from './routes/newsroom';
 
 export function createApp(
   store: ReturnType<typeof openVersions>,
@@ -14,6 +15,7 @@ export function createApp(
   registerWorkflowRoutes(app, store);
   registerPreviewRoutes(app, store, history);
   registerRunRoutes(app, history);
+  registerNewsroomRoutes(app);
   return app;
 }
 
