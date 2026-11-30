@@ -27,6 +27,7 @@ export async function evolveCompletedRun(
   if (rows.length >= 20 || rows.slice(0, 3).filter((r) => r.decision === 'rejected' || r.decision === 'error').length === 3) return;
   const options = {
     versions,
+    atomic: true,
     validate,
     evaluate: config.evaluate,
     minimumImprovement: config.minimumImprovement,
