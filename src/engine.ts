@@ -4,6 +4,7 @@ import { node } from '../packages/shared/nodes';
 import type { LoopState } from './loop';
 import { mockProvider, type Provider, type ProviderTool } from './providers';
 import { skillToolBlocker } from './skill-tools';
+import { jsonArtifactSaveError } from './json-artifact';
 export type Cursor = {
   version: string;
   nodeId: string;
@@ -150,7 +151,7 @@ export async function step(
           cursor: {
             ...next,
             summary: n.artifactName.toLowerCase().endsWith('.json')
-              ? 'Agent response was not valid JSON for ' + n.artifactName
+              ? jsonArtifactSaveError(n.artifactName)
               : 'Unable to save Agent output as ' + n.artifactName,
           },
         };

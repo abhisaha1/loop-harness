@@ -13,7 +13,7 @@ export function HandoffsView({ items, runs }: { items: HandoffReceipt[]; runs: R
         steps can use earlier step summaries and artifacts as context.
       </p>
       {items.length ? (
-        [...grouped].map(([runId, handoffs]) => {
+        [...grouped].reverse().map(([runId, handoffs]) => {
           const run = runs.find((item) => item.id === runId);
           const isRunning = run?.state === 'running';
           const isFailed = run?.state === 'blocked' || run?.state === 'failed';

@@ -9,6 +9,7 @@ import type { openHandoffs } from '../handoffs';
 import type { openMemory } from '../memory';
 import type { openArtifacts } from '../artifacts';
 import type { CapabilityRegistry } from '../executor/registry';
+import { jsonArtifactBytes } from '../json-artifact';
 
 type Providers = Partial<Record<'mock' | 'codex' | 'opencode', Provider>>;
 type Claim = NonNullable<ReturnType<ReturnType<typeof openScheduler>['claim']>>;
@@ -86,13 +87,12 @@ export async function executeClaim(
         saveAgentOutput: (name, content) => {
           if (!artifacts) throw new Error('Artifact storage unavailable');
           const json = name.toLowerCase().endsWith('.json');
-          if (json) JSON.parse(content);
           return artifacts.save(
             graph.id,
             claim.id,
             name,
             json ? 'application/json' : 'text/plain',
-            Buffer.from(content),
+            json ? jsonArtifactBytes(content) : Buffer.from(content),
           ).id;
         },
       });
