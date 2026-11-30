@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-install -d -o loop -g loop -m 0700 /data/home /data/home/.local/share
+gosu loop install -d -m 0700 /data/home /data/home/.local/share
 
 if [ -n "${LOOP_AUTH_TOKEN_FILE:-}" ]; then
   # Compose file secrets retain host ownership and 0600 permissions.
