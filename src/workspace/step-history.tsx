@@ -20,6 +20,17 @@ export function StepHistory({ events, workflowId }: Props) {
         <article key={`${event.runId}-${index}`} className="border-b border-border pb-3">
           <div className="font-medium text-foreground">{event.state}</div>
           <p className="mt-1 whitespace-pre-wrap break-words text-muted">{event.summary}</p>
+          {event.input !== undefined && (
+            <details className="mt-2 rounded border border-border p-2">
+              <summary className="cursor-pointer text-foreground">
+                View provider input ({event.input.length.toLocaleString()} characters; credentials
+                redacted)
+              </summary>
+              <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words text-muted">
+                {event.input}
+              </pre>
+            </details>
+          )}
           <time className="mt-1 block text-muted">
             {new Date(event.occurredAt).toLocaleString()}
           </time>

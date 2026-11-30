@@ -52,6 +52,7 @@ export async function step(
     readArtifacts?: (ids: string[]) => { name: string; content: string }[];
     saveAgentOutput?: (name: string, content: string) => string;
     toolsForAgent?: (node: AgentNode, cursor: Cursor) => ProviderTool[];
+    recordAgentInput?: (nodeId: string, prompt: string) => void;
   },
 ): Promise<Step> {
   const w = workflow.parse(graph);
@@ -123,16 +124,13 @@ export async function step(
           summary: 'Executor capabilities require the OpenCode tool-call provider.',
         },
       };
-    const result = await provider.run(
-      composeAgentPrompt(n.instructions, skill, learned, context, next.summary),
-      options.signal,
-      tools,
-      {
-        maxToolCalls: n.maxToolCalls,
-        maxToolOutputChars: n.maxToolOutputChars,
-        maxOutputChars: n.maxOutputChars,
-      },
-    );
+    const prompt = composeAgentPrompt(n.instructions, skill, learned, context, next.summary);
+    options.recordAgentInput?.(n.id, prompt);
+    const result = await provider.run(prompt, options.signal, tools, {
+      maxToolCalls: n.maxToolCalls,
+      maxToolOutputChars: n.maxToolOutputChars,
+      maxOutputChars: n.maxOutputChars,
+    });
     next = {
       ...next,
       summary: result.summary.slice(0, 4000),
