@@ -1,12 +1,21 @@
 import { Hono } from 'hono';
+import { getCookie } from 'hono/cookie';
 import { openVersions } from './versions';
 import { registerWorkflowRoutes } from './routes/workflows';
 import { registerPreviewRoutes } from './routes/preview';
-import { authMiddleware, loadAuthToken } from './auth';
+import { authMiddleware, loadAuthToken, verifySession } from './auth';
+import { registerSessionRoutes } from './session';
 
 export function createApp(store: ReturnType<typeof openVersions>, token?: string) {
   const app = new Hono();
   app.get('/api/health', (c) => c.json({ status: 'ok' }));
+  registerSessionRoutes(app, token);
+  app.get('/', async (c, next) => {
+    if (token && !verifySession(token, getCookie(c, 'loop_session') ?? '')) {
+      return c.redirect('/login');
+    }
+    await next();
+  });
   app.use('/api/*', authMiddleware(token));
   registerWorkflowRoutes(app, store);
   registerPreviewRoutes(app, store);
