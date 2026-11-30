@@ -1,24 +1,8 @@
 import { useState, useEffect } from 'react';
-import { useNodesState, useEdgesState, addEdge, type Connection, type Edge } from '@xyflow/react';
-import { workflow, type Workflow as Graph } from '../../packages/shared/index';
-import type { Job } from './job-card';
-const initialNodes: Job[] = ['Research', 'Synthesize', 'Evaluate'].map((label, i) => ({
-  id: label.toLowerCase(),
-  type: 'job',
-  position: { x: 0, y: i * 145 },
-  data: { label, kind: label, provider: 'Mock' },
-}));
-const initialEdges: Edge[] = [
-  { id: 'a', source: 'research', target: 'synthesize' },
-  { id: 'b', source: 'synthesize', target: 'evaluate' },
-  {
-    id: 'c',
-    source: 'evaluate',
-    target: 'research',
-    label: 'Next iteration',
-    style: { stroke: '#8580c5', strokeDasharray: '5 4' },
-  },
-];
+import { useNodesState, useEdgesState, addEdge, type Connection } from '@xyflow/react';
+import { workflow } from '../../packages/shared/index';
+import { initialNodes, initialEdges } from './initial-graph';
+import { saveWorkflow, type SavedWorkflow } from './api';
 export function useWorkspace() {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
@@ -38,8 +22,7 @@ export function useWorkspace() {
     [query, setQuery] = useState(''),
     [nav, setNav] = useState(false),
     [inspect, setInspect] = useState(false);
-  type Saved = { version: string; graph: Graph };
-  const [saved, setSaved] = useState<Saved[]>([]),
+  const [saved, setSaved] = useState<SavedWorkflow[]>([]),
     [version, setVersion] = useState(''),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
@@ -52,7 +35,7 @@ export function useWorkspace() {
       })
       .catch(() => setMessage('Workflow API unavailable'));
   }, []);
-  function load(item: Saved) {
+  function load(item: SavedWorkflow) {
     const g = item.graph;
     if (g.nodes.some((n) => n.type !== 'agent' || n.provider !== 'mock')) {
       setMessage('This editor currently supports mock agent graphs only');
@@ -106,13 +89,7 @@ export function useWorkspace() {
         })),
         edges: edges.map((e) => ({ from: e.source, to: e.target })),
       });
-      const response = await fetch('/api/workflows', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(graph),
-      });
-      if (!response.ok) throw Error('Unable to save draft');
-      const item: Saved = await response.json();
+      const item = await saveWorkflow(graph);
       setSaved((v) => [...v, item]);
       setVersion(item.version);
       setMessage('Draft snapshot saved');
