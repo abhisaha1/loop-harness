@@ -34,7 +34,10 @@ export const workflow = z
       for (const e of w.edges) if (e.from === v) visit(e.to);
     };
     visit(w.entry);
-    if (w.nodes.some((n) => !reachable.has(n.id))) fail('Unreachable node');
+    w.nodes.forEach((n, index) => {
+      if (!reachable.has(n.id))
+        c.addIssue({ code: 'custom', message: 'Unreachable node', path: ['nodes', index] });
+    });
     if (
       w.schedule.type !== 'manual' &&
       w.schedule.type !== 'continuous' &&

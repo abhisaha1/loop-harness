@@ -128,6 +128,7 @@ export function useWorkspace() {
   }
   const graphActions = useWorkflowGraph({
     nodes,
+    edges,
     selected,
     setNodes,
     setInstructions,
