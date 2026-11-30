@@ -12,6 +12,7 @@ import type { createGoogleCollector } from '../connectors/google';
 import type { Newsroom } from '../connectors/newsroom';
 import { createActions } from './actions';
 import { executeClaim } from './run';
+import { evolveCompletedRun, type RuntimeEvolution } from './evolution';
 
 export function createRuntime(
   versions: ReturnType<typeof openVersions>,
@@ -19,6 +20,7 @@ export function createRuntime(
   queue: ReturnType<typeof openScheduler>,
   artifacts: ReturnType<typeof openArtifacts>,
   options: {
+    evolution?: RuntimeEvolution;
     providers?: Partial<Record<'mock' | 'codex' | 'opencode', Provider>>;
     collect?: ReturnType<typeof createGoogleCollector>;
     newsroom?: Newsroom;
@@ -78,6 +80,10 @@ export function createRuntime(
         options.memory,
         artifacts,
       )
+        .then(async () => {
+          if (options.evolution && history.get(claim.id)?.state === 'succeeded')
+            await evolveCompletedRun(options.evolution, versions, graph, details.version, validate);
+        })
         .catch(() => {
           queue.transition(claim.id, claim.lease, 'blocked');
           console.error('Workflow run could not save a receipt');
@@ -131,6 +137,7 @@ export function createRuntime(
   const timer = setInterval(tick, 1000);
   timer.unref();
   return {
+    evolutionHistory: (id: string) => options.evolution?.history.list(id) ?? [],
     capabilities: actions.capabilities,
     validate,
     enqueue,
@@ -163,6 +170,7 @@ export function createRuntime(
       closed = true;
       clearInterval(timer);
       await active;
+      options.evolution?.history.close();
       queue.close();
       artifacts.close();
       options.handoffs?.close();
