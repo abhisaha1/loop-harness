@@ -3,7 +3,7 @@ set -euo pipefail
 
 mkdir -p secrets
 chmod 700 secrets
-node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex') + '\\n')" > secrets/loop_auth_token
+node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))" > secrets/loop_auth_token
 chmod 600 secrets/loop_auth_token
 
 cleanup() {
