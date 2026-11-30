@@ -1,43 +1,120 @@
 # Loop Harness
 
-A local-first, self-evolving AI workflow harness for Raspberry Pi 5.
-Create independent workflows from connected jobs; run jobs individually or continuously; inspect outputs, notes, learnings and artifacts. Agents can modify their workflow through validated, reversible changes.
+**A local-first visual workspace for building, running and inspecting AI workflows.**
 
-## Status
+Turn a goal into connected jobs, edit the workflow on a canvas, save versioned drafts and inspect execution history. Loop Harness is designed for self-hosting on a Raspberry Pi 5 or a Linux computer, without mandatory additional API or hosting fees.
 
-MVP under active development. Workflow drafts and version history are persisted; the full agent runtime and integrations are still being connected. The Docker deployment supports a local authenticated UI and API, but the complete autonomous loop is not yet available.
+> **MVP:** The editor, mock execution and persistent run history are available today. Real autonomous execution and self-evolving workflows are the direction of the project, not completed features.
 
-## Run locally with Docker
+## What works today
+
+| Capability | Status |
+| --- | --- |
+| Visual workflow canvas and job configuration | Available for mock-agent graphs |
+| Workflow drafts and version history | Persisted in SQLite |
+| Mock preview execution | Available |
+| Run history and step events | Persisted across restarts |
+| Letterpad Newsroom story metadata | Optional, read-only |
+| Authenticated browser UI and HTTP API | Available |
+| Docker deployment | AMD64 and ARM64 CI-tested |
+| AI-generated editable drafts | Available with opt-in Codex planner; live provider unverified |
+| Real autonomous scheduling, agent execution and graph evolution | In development |
+
+## Quick start
+
+### Docker (recommended)
 
 Install Docker Engine and Docker Compose, then run:
 
 ```sh
+git clone https://github.com/abhisaha1/loop-harness.git
+cd loop-harness
 mkdir -p secrets
 chmod 700 secrets
 openssl rand -hex 32 > secrets/loop_auth_token
 chmod 600 secrets/loop_auth_token
 docker compose up -d --build
+docker compose ps
 ```
 
-Open `http://127.0.0.1:3000` and sign in using the token in
-`secrets/loop_auth_token`. Data survives restarts in a named Docker volume.
-The port is bound to the host's loopback interface by default.
-See [deployment instructions](docs/DEPLOYMENT.md) for security, SSH access,
-API authentication, backups and recovery.
+Open http://127.0.0.1:3000 and sign in with the token in
+`secrets/loop_auth_token`. The port is bound to host loopback by default.
+Workflow versions and run history survive restarts in a named Docker volume.
+For remote access, use an SSH tunnel or a trusted authenticated HTTPS proxy.
+See [deployment instructions](docs/DEPLOYMENT.md) for security and backups.
 
-## Design
+### Local development
 
-- React Flow visual editor and execution inspector
-- TypeScript/Hono backend, SQLite persistence and filesystem artifacts
-- OpenCode and Codex adapters, with optional free OpenRouter models
-- Bounded context, fresh sessions and compact handoffs
-- Versioned autonomous graph evolution
-- No mandatory additional API or hosting fees; existing subscriptions and hardware are not free.
+Use Node.js 22 and pnpm 10.12.1:
 
-## Start here
+```sh
+corepack enable
+pnpm install --no-frozen-lockfile
+pnpm dev
+```
 
-Read [AGENTS.md](AGENTS.md), [architecture](ARCHITECTURE.md),
-[execution contract](docs/EXECUTION.md), [deployment constraints](docs/DEPLOYMENT.md),
-and [roadmap](ROADMAP.md).
+Open the URL printed by Vite. The development server proxies API requests
+to the backend on port 3000. Use the development setup only on a trusted
+local machine.
 
-Track work in [GitHub issues](https://github.com/abhisaha1/loop-harness/issues).
+```sh
+pnpm test
+pnpm lint
+pnpm format:check
+pnpm build
+```
+
+## AI-assisted draft creation
+
+Set `LOOP_PLANNER=codex` for the backend and install and authenticate the Codex CLI in its runtime environment. In the New workflow dialog, enter a goal and generate an editable draft of up to four mock-agent jobs. Review and save the draft before previewing it. The planner is disabled by default; live Codex execution has not been validated. Docker requires additional CLI and credential configuration.
+
+## Try a workflow
+
+1. Open the canvas and create an empty draft, or edit the existing example.
+2. Add mock agent jobs such as Research, Synthesize and Evaluate.
+3. Connect the jobs and edit their instructions.
+4. Save the draft and run a preview.
+5. Inspect the run and its step events in the execution inspector.
+
+Preview execution uses mock agents. It does not research the web, invoke a
+real model or publish content.
+
+### Letterpad Newsroom
+
+Loop Harness can optionally display story status, draft IDs and public URLs
+from a mounted read-only Newsroom SQLite ledger. This is independent of mock
+workflow runs; it does not trigger Newsroom or publish articles.
+See [Letterpad observability](docs/LETTERPAD-OBSERVABILITY.md).
+
+## Architecture
+
+```mermaid
+flowchart TD
+    UI[React Flow workspace] --> API[Hono HTTP API]
+    API --> V[Workflow versions]
+    API --> P[Mock preview executor]
+    P --> H[Run history and events]
+    V --> DB[(SQLite)]
+    H --> DB
+    API --> N[Read-only Newsroom adapter]
+    N --> L[(Newsroom ledger)]
+    P -. planned runtime integration .-> A[Scheduler and real agents]
+```
+
+The design targets bounded context, fresh agent sessions, compact handoffs,
+filesystem artifacts and validated, reversible graph evolution. Codex and
+OpenCode adapters exist, but real end-to-end execution is not yet a supported
+MVP workflow. Existing subscriptions and hardware may incur costs.
+
+## Deployment and project status
+
+Docker CI verifies AMD64 and ARM64 builds and restart persistence. Physical
+Raspberry Pi 5 resource measurements and real provider execution still need
+on-device validation.
+
+- [Architecture](ARCHITECTURE.md)
+- [Execution contract](docs/EXECUTION.md)
+- [Deployment and security](docs/DEPLOYMENT.md)
+- [Roadmap](ROADMAP.md)
+- [Contributor and agent guidance](AGENTS.md)
+- [Open issues](https://github.com/abhisaha1/loop-harness/issues)
