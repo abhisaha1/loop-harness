@@ -18,6 +18,7 @@ export async function executeClaim(
   queue: ReturnType<typeof openScheduler>,
   actions: ReturnType<typeof createActions>,
   providers: Providers,
+  resolveSkill?: (id: string) => Promise<string | undefined>,
 ) {
   let cursor = storedCursor ?? start(graph, version);
   let loop: LoopState = cursor.loop ?? initialLoop();
@@ -41,6 +42,7 @@ export async function executeClaim(
         signal,
         providers,
         action,
+        resolveSkill,
       });
       cursor = result.cursor;
       let state = result.state;

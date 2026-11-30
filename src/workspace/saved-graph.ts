@@ -1,5 +1,6 @@
 import type { Workflow } from '../../packages/shared/index';
 import type { Job } from './job-card';
+import { createId } from './create-id';
 
 export type WorkflowNode = Workflow['nodes'][number];
 export type ActionName = Extract<WorkflowNode, { type: 'action' }>['action'];
@@ -47,7 +48,7 @@ export const newSteps: Record<NewStep, string> = {
 };
 
 export function newJob(step: NewStep, index: number): Job {
-  const id = crypto.randomUUID();
+  const id = createId();
   const spec: WorkflowNode =
     step === 'agent'
       ? { id, type: 'agent', provider: 'mock', instructions: 'Describe the work for this agent.' }

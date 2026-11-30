@@ -17,6 +17,7 @@ export function JobInspector({
   instructions,
   setInstructions,
   nodes,
+  skills,
 }: WorkspaceState) {
   return (
     <>
@@ -121,6 +122,7 @@ export function JobInspector({
                   {active.data.spec && active.data.spec.type !== 'action' && (
                     <StepFields
                       node={active.data.spec}
+                      skills={skills}
                       change={(spec) =>
                         setNodes((items) =>
                           items.map((item) =>

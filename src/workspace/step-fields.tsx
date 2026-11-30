@@ -4,9 +4,11 @@ import type { WorkflowNode } from './saved-graph';
 export function StepFields({
   node,
   change,
+  skills = [],
 }: {
   node: Exclude<WorkflowNode, { type: 'action' }>;
   change: (next: WorkflowNode) => void;
+  skills?: { id: string; name: string }[];
 }) {
   if (node.type === 'timer')
     return (
@@ -23,20 +25,46 @@ export function StepFields({
     );
   if (node.type === 'agent')
     return (
-      <label className="block">
-        Agent provider
-        <select
-          className="mt-2 block w-full bg-sidebar"
-          value={node.provider}
-          onChange={(event) =>
-            change({ ...node, provider: event.target.value as typeof node.provider })
-          }
-        >
-          <option value="mock">Mock</option>
-          <option value="codex">Codex</option>
-          <option value="opencode">OpenCode</option>
-        </select>
-      </label>
+      <>
+        <label className="block">
+          Agent provider
+          <select
+            className="mt-2 block w-full bg-sidebar"
+            value={node.provider}
+            onChange={(event) =>
+              change({ ...node, provider: event.target.value as typeof node.provider })
+            }
+          >
+            <option value="mock">Mock</option>
+            <option value="codex">Codex</option>
+            <option value="opencode">OpenCode</option>
+          </select>
+        </label>
+        <label className="block">
+          Installed skill
+          <select
+            className="mt-2 block w-full bg-sidebar"
+            value={node.skill ?? ''}
+            onChange={(event) => {
+              const skill = event.target.value;
+              const next = { ...node };
+              if (skill) next.skill = skill;
+              else delete next.skill;
+              change(next);
+            }}
+          >
+            <option value="">No skill</option>
+            {skills.map((skill) => (
+              <option key={skill.id} value={skill.id}>
+                {skill.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {node.skill && !skills.some((skill) => skill.id === node.skill) && (
+          <p className="text-amber-300">This skill is not installed on this Loop Harness instance.</p>
+        )}
+      </>
     );
   const predicate = node.predicate;
   return (

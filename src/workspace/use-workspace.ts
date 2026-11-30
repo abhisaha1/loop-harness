@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react';
 import { useNodesState, useEdgesState, addEdge, type Connection } from '@xyflow/react';
 import { workflow, type Workflow } from '../../packages/shared/index';
 import { initialNodes, initialEdges } from './initial-graph';
-import { generateWorkflow, saveWorkflow, type SavedWorkflow } from './api';
+import { generateWorkflow, listSkills, saveWorkflow, type SavedWorkflow, type SkillSummary } from './api';
 import { newJob, savedGraphToNodes, serializeJob, type NewStep } from './saved-graph';
 import { useRunHistory } from './use-run-history';
+import { createId } from './create-id';
 export function useWorkspace() {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const history = useRunHistory();
@@ -23,6 +24,7 @@ export function useWorkspace() {
   const [tab, setTab] = useState('Logs'),
     [inspectorTab, setInspectorTab] = useState('Configuration');
   const [creating, setCreating] = useState(false),
+    [skillsOpen, setSkillsOpen] = useState(false),
     [draft, setDraft] = useState(''),
     [name, setName] = useState('AI reading inbox'),
     [schedule, setSchedule] = useState<Workflow['schedule']>({ type: 'manual' }),
@@ -31,6 +33,7 @@ export function useWorkspace() {
     [inspect, setInspect] = useState(false);
   const [saved, setSaved] = useState<SavedWorkflow[]>([]),
     [selectedWorkflow, setSelectedWorkflow] = useState<SavedWorkflow>(),
+    [skills, setSkills] = useState<SkillSummary[]>([]),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
     [events, setEvents] = useState<{ nodeId: string; state: string; summary: string }[]>([]);
@@ -41,6 +44,12 @@ export function useWorkspace() {
         setSaved(await r.json());
       })
       .catch(() => setMessage('Workflow API unavailable'));
+  }, []);
+  async function refreshSkills() {
+    setSkills(await listSkills());
+  }
+  useEffect(() => {
+    void refreshSkills().catch(() => setMessage('Skill library unavailable'));
   }, []);
   function load(item: SavedWorkflow) {
     const g = item.graph;
@@ -72,7 +81,7 @@ export function useWorkspace() {
     setMessage('');
     try {
       const graph = workflow.parse({
-        id: crypto.randomUUID(),
+        id: createId(),
         goal,
         metric,
         status: 'draft',
@@ -129,7 +138,7 @@ export function useWorkspace() {
         : !existing.includes('false')
           ? 'false'
           : undefined;
-      return label ? addEdge({ ...c, id: crypto.randomUUID(), label }, items) : items;
+      return label ? addEdge({ ...c, id: createId(), label }, items) : items;
     });
   }
   function empty() {
@@ -169,6 +178,8 @@ export function useWorkspace() {
     setInspectorTab,
     creating,
     setCreating,
+    skillsOpen,
+    setSkillsOpen,
     draft,
     setDraft,
     name,
@@ -183,6 +194,8 @@ export function useWorkspace() {
     saved,
     version: selectedWorkflow?.version ?? '',
     selectedWorkflow,
+    skills,
+    refreshSkills,
     setSaved,
     busy,
     message,

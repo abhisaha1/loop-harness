@@ -1,4 +1,5 @@
 import type { WorkspaceState } from './use-workspace';
+import { useState } from 'react';
 
 import { newSteps, type NewStep } from './saved-graph';
 import { ReactFlow, Background, Controls, MarkerType } from '@xyflow/react';
@@ -15,27 +16,47 @@ export function WorkflowCanvas({
   currentRun,
   runEvents,
 }: WorkspaceState) {
+  const [stepMenuOpen, setStepMenuOpen] = useState(false);
   return (
     <>
       <section className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-11 items-center justify-between border-b border-border px-4 text-xs text-muted">
           <span>Workflow canvas</span>
-          <div className="flex items-center gap-2">
-            <select
-              aria-label="Add step"
-              className="rounded bg-sidebar p-2"
-              value=""
-              onChange={(event) => add(event.target.value as NewStep)}
+          <div className="relative flex items-center gap-2">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={stepMenuOpen}
+              onClick={() => setStepMenuOpen((open) => !open)}
+              className="min-h-9 rounded border border-border bg-sidebar px-3 py-1.5 text-sm text-foreground hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <option value="" disabled>
-                Add step
-              </option>
-              {Object.entries(newSteps).map(([action, label]) => (
-                <option key={action} value={action}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              Add step <span aria-hidden="true">⌄</span>
+            </button>
+            {stepMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Choose a step type"
+                className="absolute right-0 top-full z-20 mt-1 min-w-48 rounded-md border border-border bg-sidebar p-1 shadow-lg"
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setStepMenuOpen(false);
+                }}
+              >
+                {Object.entries(newSteps).map(([step, label]) => (
+                  <button
+                    key={step}
+                    type="button"
+                    role="menuitem"
+                    className="block min-h-10 w-full rounded px-3 py-2 text-left text-sm text-foreground hover:bg-muted/20 focus-visible:bg-muted/20 focus-visible:outline-none"
+                    onClick={() => {
+                      add(step as NewStep);
+                      setStepMenuOpen(false);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
         <div className="h-[480px] min-h-[420px] flex-1 lg:h-[540px]">
