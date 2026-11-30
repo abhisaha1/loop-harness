@@ -18,7 +18,10 @@ export function JobInspector({
   setInstructions,
   nodes,
   skills,
+  runEvents,
+  currentRun,
 }: WorkspaceState) {
+  const stepEvents = runEvents.filter((event) => event.nodeId === selected);
   return (
     <>
       {inspect && (
@@ -52,7 +55,7 @@ export function JobInspector({
           <>
             <div className="px-4 pt-4 text-base font-semibold">{active.data.label}</div>
             <div className="mt-3 flex border-b border-border px-2">
-              {['Configuration', 'Context', 'History'].map((t) => (
+              {['Configuration', 'Context', 'Step history'].map((t) => (
                 <button
                   key={t}
                   onClick={() => setInspectorTab(t)}
@@ -155,7 +158,28 @@ export function JobInspector({
               ) : inspectorTab === 'Context' ? (
                 <p className="text-muted">Target: 4K tokens. No execution context yet.</p>
               ) : (
-                <p className="text-muted">No job history yet.</p>
+                stepEvents.length ? (
+                  <div className="space-y-3">
+                    {stepEvents.map((event, index) => (
+                      <article key={`${event.runId}-${index}`} className="border-b border-border pb-3">
+                        <div className="font-medium text-foreground">{event.state}</div>
+                        <p className="mt-1 whitespace-pre-wrap break-words text-muted">{event.summary}</p>
+                        <time className="mt-1 block text-muted">{new Date(event.occurredAt).toLocaleString()}</time>
+                        {event.artifacts.map((id) => (
+                          <a
+                            key={id}
+                            className="mt-2 block underline"
+                            href={'/api/workflows/' + encodeURIComponent(currentRun?.workflowId ?? '') + '/artifacts/' + encodeURIComponent(id)}
+                          >
+                            Download artifact
+                          </a>
+                        ))}
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted">No executions of this step in the latest run. See workflow run history in the activity panel below.</p>
+                )
               )}
             </div>
           </>

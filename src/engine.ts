@@ -43,6 +43,7 @@ export async function step(
     action?: (node: ActionNode, cursor: Cursor) => Promise<ActionResult>;
     providers?: Partial<Record<'mock' | 'codex' | 'opencode', Provider>>;
     resolveSkill?: (id: string) => Promise<string | undefined>;
+    searchLearnings?: (query: string) => string[];
   },
 ): Promise<Step> {
   const w = workflow.parse(graph);
@@ -67,11 +68,13 @@ export async function step(
         return { state: 'blocked', cursor: { ...cursor, summary: 'Selected skill is not installed' } };
       skill = '\n\nInstalled skill instructions:\n' + content;
     }
+    const learnings = options.searchLearnings?.(n.instructions) ?? [];
+    const learned = learnings.length ? '\n\nRelevant workflow learnings:\n' + learnings.join('\n') : '';
     const provider =
       options.providers?.[n.provider] ?? (n.provider === 'mock' ? mockProvider : undefined);
     if (!provider) return { state: 'blocked', cursor };
     const result = await provider.run(
-      (n.instructions + skill + '\nPrior handoff:\n' + next.summary).slice(0, 12000),
+      (n.instructions + skill + learned + '\nPrior handoff:\n' + next.summary).slice(0, 12000),
       options.signal,
     );
     next = {

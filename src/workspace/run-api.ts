@@ -19,6 +19,57 @@ export type StepReceipt = {
   occurredAt: number;
   artifacts: string[];
 };
+export type HandoffReceipt = {
+  run: string;
+  job: string;
+  summary: string;
+  nextActions: string[];
+  artifactIds: string[];
+  questions: string[];
+};
+export type LearningRecord = { id: string; source: string; body: string; created: number };
+export type ArtifactRecord = {
+  id: string;
+  run: string;
+  name: string;
+  media: string;
+  checksum: string;
+  size: number;
+};
+
+async function readJson<T>(url: string, error: string): Promise<T> {
+  const response = await fetch(url);
+  if (!response.ok) throw Error(error);
+  return response.json();
+}
+
+export function fetchHandoffs(workflowId: string, runId?: string) {
+  const query = runId ? '?run=' + encodeURIComponent(runId) : '';
+  return readJson<HandoffReceipt[]>(
+    '/api/workflows/' + encodeURIComponent(workflowId) + '/handoffs' + query,
+    'Unable to fetch handoffs',
+  );
+}
+export function fetchLearnings(workflowId: string) {
+  return readJson<LearningRecord[]>(
+    '/api/workflows/' + encodeURIComponent(workflowId) + '/learnings',
+    'Unable to fetch learnings',
+  );
+}
+export async function saveLearning(workflowId: string, body: string) {
+  const response = await fetch('/api/workflows/' + encodeURIComponent(workflowId) + '/learnings', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ source: 'manual', body }),
+  });
+  if (!response.ok) throw Error('Unable to save learning');
+}
+export function fetchArtifacts(workflowId: string) {
+  return readJson<ArtifactRecord[]>(
+    '/api/workflows/' + encodeURIComponent(workflowId) + '/artifacts',
+    'Unable to fetch artifacts',
+  );
+}
 export async function fetchRuns(workflowId: string): Promise<RunReceipt[]> {
   const response = await fetch('/api/workflows/' + encodeURIComponent(workflowId) + '/runs');
   if (!response.ok) throw Error('Unable to fetch run history');

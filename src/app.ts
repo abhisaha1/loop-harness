@@ -19,6 +19,9 @@ import { configureNewsroom } from './connectors/newsroom';
 import { dirname, join } from 'node:path';
 import { openSkillLibrary, type SkillLibrary } from './skills';
 import { registerSkillRoutes } from './routes/skills';
+import { openHandoffs } from './handoffs';
+import { openMemory } from './memory';
+import { registerObservabilityRoutes } from './routes/observability';
 
 export function createApp(
   store: ReturnType<typeof openVersions>,
@@ -28,6 +31,8 @@ export function createApp(
   execution?: {
     runtime: ReturnType<typeof createRuntime>;
     artifacts: ReturnType<typeof openArtifacts>;
+    handoffs?: ReturnType<typeof openHandoffs>;
+    memory?: ReturnType<typeof openMemory>;
   },
   hermes?: { token: string; workflowId: string },
   skills?: SkillLibrary,
@@ -49,6 +54,7 @@ export function createApp(
   registerPreviewRoutes(app, store, history);
   registerRunRoutes(app, history);
   registerSkillRoutes(app, skills);
+  registerObservabilityRoutes(app, { handoffs: execution?.handoffs, memory: execution?.memory });
   registerNewsroomRoutes(app);
   if (execution) registerRuntimeRoutes(app, store, execution.runtime, execution.artifacts);
   return app;
@@ -78,14 +84,18 @@ function configureRuntime() {
   const collect =
     googleDirectory && account ? createGoogleCollector(googleDirectory, account) : undefined;
   const artifacts = openArtifacts(databasePath, root);
+  const handoffs = openHandoffs(databasePath);
+  const memory = openMemory(databasePath);
   const runtime = createRuntime(store, history, openScheduler(databasePath), artifacts, {
     collect,
     newsroom,
     skills,
+    handoffs,
+    memory,
     providers:
       process.env.LOOP_EXEC_PROVIDER === 'codex' ? { codex: cliProvider('codex', true) } : {},
   });
-  return { artifacts, runtime };
+  return { artifacts, handoffs, memory, runtime };
 }
 export const execution = configureRuntime();
 export const app = createApp(

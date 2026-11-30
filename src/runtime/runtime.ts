@@ -6,6 +6,8 @@ import type { openVersions } from '../versions';
 import type { openScheduler } from '../scheduler';
 import type { Provider } from '../providers';
 import type { SkillLibrary } from '../skills';
+import type { openHandoffs } from '../handoffs';
+import type { openMemory } from '../memory';
 import type { createGoogleCollector } from '../connectors/google';
 import type { Newsroom } from '../connectors/newsroom';
 import { createActions } from './actions';
@@ -21,6 +23,8 @@ export function createRuntime(
     collect?: ReturnType<typeof createGoogleCollector>;
     newsroom?: Newsroom;
     skills?: SkillLibrary;
+    handoffs?: ReturnType<typeof openHandoffs>;
+    memory?: ReturnType<typeof openMemory>;
   } = {},
 ) {
   const actions = createActions(artifacts, options.collect, options.newsroom);
@@ -70,6 +74,8 @@ export function createRuntime(
         actions,
         options.providers ?? {},
         async (id) => (await options.skills?.get(id))?.content,
+        options.handoffs,
+        options.memory,
       )
         .catch(() => {
           queue.transition(claim.id, claim.lease, 'blocked');
@@ -141,6 +147,8 @@ export function createRuntime(
       await active;
       queue.close();
       artifacts.close();
+      options.handoffs?.close();
+      options.memory?.close();
     },
   };
 }

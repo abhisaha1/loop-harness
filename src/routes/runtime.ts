@@ -48,6 +48,7 @@ export function registerRuntimeRoutes(
     runtime.pause(id, input.paused);
     return c.json(runtime.state(id));
   });
+  app.get('/api/workflows/:id/artifacts', (c) => c.json(artifacts.list(c.req.param('id'))));
   app.get('/api/workflows/:id/artifacts/:artifact', (c) => {
     const artifact = artifacts.get(c.req.param('id'), c.req.param('artifact'));
     if (!artifact) return c.notFound();
