@@ -1,6 +1,6 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Search, CheckCircle2, FileText, Circle } from 'lucide-react';
-export type Job = Node<{ label: string; kind: string; provider: string }, 'job'>;
+export type Job = Node<{ label: string; kind: string; provider: string; executionState?: string }, 'job'>;
 function JobCard({ data, selected }: NodeProps<Job>) {
   const Icon =
     data.kind === 'Research' ? Search : data.kind === 'Evaluate' ? CheckCircle2 : FileText;
@@ -23,7 +23,7 @@ function JobCard({ data, selected }: NodeProps<Job>) {
       </div>
       <div className="flex items-center justify-between border-t border-border px-3 py-2 text-[10px] text-muted">
         <span className="flex items-center gap-1.5">
-          <Circle size={10} /> Idle
+          <Circle size={10} /> {data.executionState ?? 'Idle'}
         </span>
         <span>4K context</span>
       </div>
