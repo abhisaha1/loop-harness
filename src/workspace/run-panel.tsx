@@ -1,0 +1,41 @@
+import type { RunReceipt, StepReceipt } from './run-api';
+
+export function RunPanel({
+  runs,
+  events,
+  currentRun,
+}: {
+  runs: RunReceipt[];
+  events: StepReceipt[];
+  currentRun: RunReceipt | null;
+}) {
+  const lastSuccess = runs.find((run) => run.state === 'succeeded');
+  return (
+    <section className="space-y-2 border-b border-border px-5 py-3 text-xs">
+      <div className="font-medium text-foreground">Run history</div>
+      <div>Current run: {currentRun?.id.slice(0, 8) ?? '—'}</div>
+      <div>State: {currentRun?.state ?? 'No run yet'}</div>
+      <div>Current step: {currentRun?.currentNode ?? '—'}</div>
+      <div>
+        Last successful:{' '}
+        {lastSuccess
+          ? new Date(lastSuccess.finishedAt ?? lastSuccess.updatedAt).toLocaleString()
+          : '—'}
+      </div>
+      <div>
+        Next scheduled:{' '}
+        {currentRun?.nextRunAt ? new Date(currentRun.nextRunAt).toLocaleString() : 'Not scheduled'}
+      </div>
+      {currentRun?.blocker && <div role="alert">Blocked: {currentRun.blocker}</div>}
+      {events.map((event, index) => (
+        <div key={index} className="border-t border-border pt-2">
+          <strong>
+            {event.nodeId} · {event.state}
+          </strong>
+          <div className="text-muted">{event.summary}</div>
+          {event.artifacts.length > 0 && <div>Artifacts: {event.artifacts.join(', ')}</div>}
+        </div>
+      ))}
+    </section>
+  );
+}

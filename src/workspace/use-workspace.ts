@@ -3,8 +3,10 @@ import { useNodesState, useEdgesState, addEdge, type Connection } from '@xyflow/
 import { workflow } from '../../packages/shared/index';
 import { initialNodes, initialEdges } from './initial-graph';
 import { generateWorkflow, saveWorkflow, type SavedWorkflow } from './api';
+import { useRunHistory } from './use-run-history';
 export function useWorkspace() {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
+  const history = useRunHistory();
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
   const [selected, setSelected] = useState('research');
   const [instructions, setInstructions] = useState<Record<string, string>>({
@@ -41,6 +43,7 @@ export function useWorkspace() {
       setMessage('This editor currently supports mock agent graphs only');
       return;
     }
+    history.selectWorkflow(g.id);
     setGoal(g.goal);
     setName(g.goal.slice(0, 45));
     setNodes(
@@ -92,12 +95,14 @@ export function useWorkspace() {
       const item = await saveWorkflow(graph);
       setSaved((v) => [...v, item]);
       setVersion(item.version);
+      history.selectWorkflow(graph.id);
       setMessage('Draft snapshot saved');
       if (preview) {
         const run = await fetch('/api/workflows/' + graph.id + '/preview', { method: 'POST' });
         if (!run.ok) throw Error('Preview failed');
         const result = await run.json();
         setEvents(result.events);
+        await history.refresh(graph.id, result.runId);
         setTab('Logs');
         setMessage('Mock preview: ' + result.state);
       }
@@ -125,6 +130,7 @@ export function useWorkspace() {
     setEdges((e) => addEdge(c, e));
   }
   function empty() {
+    history.selectWorkflow('');
     setVersion('');
     setEvents([]);
     setName('Untitled workflow');
@@ -189,6 +195,7 @@ export function useWorkspace() {
     empty,
     generate,
     add,
+    ...history,
   };
 }
 export type WorkspaceState = ReturnType<typeof useWorkspace>;
