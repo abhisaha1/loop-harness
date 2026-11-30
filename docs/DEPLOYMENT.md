@@ -10,7 +10,7 @@ Install Docker Engine and its Compose plugin. Clone this repository, then run:
 ```sh
 mkdir -p secrets
 chmod 700 secrets
-node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))" > secrets/loop_auth_token
+openssl rand -hex 32 > secrets/loop_auth_token
 chmod 600 secrets/loop_auth_token
 docker compose up -d --build
 docker compose ps
@@ -62,8 +62,11 @@ consistent `VACUUM INTO` or backup API rather than copying the active DB.
 
 ## Operational notes
 
-The container uses a non-root account, dropped Linux capabilities,
-no Docker socket access, a 1 GiB memory ceiling and a health check.
+The application runs as a non-root account with no Docker socket access,
+a 1 GiB memory ceiling and a health check. A brief root bootstrap reads the
+mode-0600 host secret, writes a root-owned, app-group-readable runtime copy,
+and drops privileges. Only CHOWN, DAC_OVERRIDE, SETUID and SETGID are
+available during that bootstrap.
 The health endpoint is intentionally unauthenticated so Docker can probe
 the service; it contains no private data. Production startup fails without
 a token at least 32 characters long. No optional paid provider is enabled.
