@@ -22,7 +22,8 @@ export function registerStatic(app: Hono, directory: string) {
       return c.notFound();
     }
     if (requested.startsWith('/api/')) return c.notFound();
-    const file = resolve(join(root, requested === '/' ? 'index.html' : requested.slice(1)));
+    const relative = requested === '/' ? 'index.html' : requested.slice(1);
+    const file = resolve(join(root, relative));
     if (file !== root && !file.startsWith(root + sep)) return c.notFound();
     try {
       const actual = statSync(file).isFile() ? file : join(root, 'index.html');
