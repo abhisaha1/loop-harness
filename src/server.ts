@@ -1,5 +1,5 @@
 import { serve } from '@hono/node-server';
-import { app, store, history } from './app';
+import { app, store, history, execution } from './app';
 import { registerStatic } from './static';
 
 registerStatic(app, new URL('../dist/', import.meta.url).pathname);
@@ -11,7 +11,8 @@ const server = serve({
 });
 
 function shutdown() {
-  server.close(() => {
+  server.close(async () => {
+    await execution?.runtime.close();
     store.close();
     history.close();
     process.exit(0);

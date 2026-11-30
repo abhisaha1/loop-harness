@@ -1,0 +1,9 @@
+services:
+  harness:
+    environment:
+      LOOP_GOOGLE_CREDENTIALS: /run/google-credentials
+      LOOP_ADSENSE_ACCOUNT: ${LOOP_ADSENSE_ACCOUNT:?Set the AdSense publisher resource}
+    volumes:
+      - ${LOOP_GOOGLE_CREDENTIALS:?Set the path to the read-only Google credentials}:/run/google-credentials:ro
+    tmpfs:
+      - /run/loop-harness:mode=0750

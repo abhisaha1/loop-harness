@@ -1,7 +1,9 @@
+import { RuntimeControls } from './runtime-controls';
+import { ScheduleFields } from './schedule-fields';
 import { Button } from '../components/ui/button';
 import type { WorkspaceState } from './use-workspace';
 
-import { Workflow, PanelLeft, ChevronRight, Play, Pause, Square, Clock } from 'lucide-react';
+import { Workflow, PanelLeft, ChevronRight, Play } from 'lucide-react';
 export function WorkspaceHeader({
   setNav,
   name,
@@ -12,6 +14,12 @@ export function WorkspaceHeader({
   version,
   schedule,
   setSchedule,
+  metric,
+  setMetric,
+  selectedWorkflow,
+  setSaved,
+  load,
+  refresh,
 }: WorkspaceState) {
   return (
     <>
@@ -33,7 +41,7 @@ export function WorkspaceHeader({
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-semibold tracking-tight">{name}</h1>
             <span className="rounded border border-border px-1.5 py-0.5 text-[10px] text-muted">
-              Draft
+              {selectedWorkflow?.graph.status ?? 'Draft'}
             </span>
           </div>
           <p className="mt-1 text-xs text-muted">{goal}</p>
@@ -47,33 +55,63 @@ export function WorkspaceHeader({
           >
             Save draft copy
           </Button>
-          <Button disabled={busy || !nodes.length} size="sm" onClick={() => save(true)}>
+          <Button
+            disabled={
+              busy ||
+              !nodes.length ||
+              nodes.some(
+                (node) =>
+                  node.data.spec &&
+                  (node.data.spec.type !== 'agent' || node.data.spec.provider !== 'mock'),
+              )
+            }
+            size="sm"
+            onClick={() => save(true)}
+          >
             <Play size={13} /> Preview
           </Button>
-          <Button disabled variant="ghost" size="icon" aria-label="Pause">
-            <Pause size={14} />
-          </Button>
-          <Button disabled variant="ghost" size="icon" aria-label="Stop">
-            <Square size={13} />
-          </Button>
+          {selectedWorkflow && (
+            <RuntimeControls
+              key={selectedWorkflow.graph.id}
+              workflow={selectedWorkflow}
+              refresh={() => void refresh().catch(() => undefined)}
+              activated={(item) => {
+                setSaved((items) =>
+                  items.map((existing) => (existing.graph.id === item.graph.id ? item : existing)),
+                );
+                load(item);
+              }}
+            />
+          )}
         </div>
       </header>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-border px-5 py-2 text-xs text-muted">
         <span>Version {version ? version.slice(0, 8) : '—'}</span>
-        <span>Iteration —</span>
-        <span>Metric: relevance</span>
-        <label className="flex items-center gap-2">
-          <Clock size={13} />
+        {selectedWorkflow && (
+          <span className="select-all">Workflow ID {selectedWorkflow.graph.id}</span>
+        )}
+        <label>
+          Metric{' '}
+          <input
+            className="rounded bg-sidebar p-1"
+            value={metric.name}
+            onChange={(event) => setMetric({ ...metric, name: event.target.value })}
+          />
+        </label>
+        <label>
+          Direction{' '}
           <select
-            className="rounded bg-sidebar px-1 py-1 text-foreground"
-            value={schedule}
-            onChange={(e) => setSchedule(e.target.value)}
+            className="rounded bg-sidebar p-1"
+            value={metric.direction}
+            onChange={(event) =>
+              setMetric({ ...metric, direction: event.target.value as typeof metric.direction })
+            }
           >
-            {['Manual', 'Continuous', 'Interval', 'Daily', 'Cron'].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
+            <option value="maximize">Maximize</option>
+            <option value="minimize">Minimize</option>
           </select>
         </label>
+        <ScheduleFields schedule={schedule} change={setSchedule} />
       </div>
     </>
   );

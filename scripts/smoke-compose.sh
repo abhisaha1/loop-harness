@@ -14,7 +14,7 @@ cleanup() {
 trap cleanup EXIT
 
 docker compose up -d --build
-url=http://127.0.0.1:3000
+url=http://127.0.0.1:${LOOP_PORT:-3000}
 for attempt in $(seq 1 30); do
   if curl --silent --fail "$url/api/health" | grep -q '"status":"ok"'; then
     break
@@ -38,10 +38,25 @@ curl --silent --fail --request POST \
   --header "Authorization: Bearer $token" \
   "$url/api/workflows/docker-smoke/preview" | grep -q '"runId"'
 
+version=$(curl --silent --fail --header "Authorization: Bearer $token" \
+  "$url/api/workflows/docker-smoke" | node -p "JSON.parse(require('node:fs').readFileSync(0)).version")
+curl --silent --fail --header "Authorization: Bearer $token" \
+  --header 'Content-Type: application/json' --data "{\"version\":\"$version\"}" \
+  "$url/api/workflows/docker-smoke/activate" | grep -q '"status":"active"'
+run=$(curl --silent --fail --request POST --header "Authorization: Bearer $token" \
+  "$url/api/workflows/docker-smoke/run" | node -p "JSON.parse(require('node:fs').readFileSync(0)).id")
+for attempt in $(seq 1 20); do
+  if curl --silent --fail --header "Authorization: Bearer $token" "$url/api/workflows/docker-smoke/runs/$run" | grep -q '"state":"succeeded"'; then
+    break
+  fi
+  sleep 1
+done
+curl --silent --fail --header "Authorization: Bearer $token" "$url/api/workflows/docker-smoke/runs/$run" | grep -q '"state":"succeeded"'
+
 docker compose restart
 for attempt in $(seq 1 30); do
   if curl --silent --fail --header "Authorization: Bearer $token" "$url/api/workflows/docker-smoke" | grep -q '"docker-smoke"'; then
-    if curl --silent --fail --header "Authorization: Bearer $token" "$url/api/workflows/docker-smoke/runs" | grep -q '"workflowId":"docker-smoke"'; then
+    if curl --silent --fail --header "Authorization: Bearer $token" "$url/api/workflows/docker-smoke/runs/$run" | grep -q '"workflowId":"docker-smoke"'; then
       exit 0
     fi
   fi

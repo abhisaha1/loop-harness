@@ -46,12 +46,40 @@ export function verifySession(token: string, session: string, now = Date.now()) 
   return equal(expected, signature);
 }
 
-export function authMiddleware(token: string | undefined): MiddlewareHandler {
+type HermesReadAccess = { token: string; workflowId: string };
+
+export function loadHermesReadAccess(
+  env: NodeJS.ProcessEnv = process.env,
+): HermesReadAccess | undefined {
+  const file = env.LOOP_HERMES_READ_TOKEN_FILE;
+  const workflowId = env.LOOP_HERMES_WORKFLOW_ID;
+  if (!file && !workflowId) return;
+  if (!file || !workflowId) throw Error('Hermes read access requires a token file and workflow ID');
+  const token = readFileSync(file, 'utf8').trim();
+  if (token.length < 32 || !/^[a-zA-Z0-9_-]{1,128}$/.test(workflowId))
+    throw Error('Invalid Hermes read access configuration');
+  return { token, workflowId };
+}
+
+export function authMiddleware(
+  token: string | undefined,
+  hermes?: HermesReadAccess,
+): MiddlewareHandler {
   return async (c, next) => {
     if (!token) return next();
 
     const bearer = c.req.header('authorization')?.match(/^Bearer (.+)$/i)?.[1];
     if (bearer && matchesToken(token, bearer)) return next();
+    if (bearer && hermes && matchesToken(hermes.token, bearer)) {
+      const base = '/api/workflows/' + hermes.workflowId;
+      const suffix = c.req.path.startsWith(base + '/') ? c.req.path.slice(base.length + 1) : '';
+      if (
+        ['GET', 'HEAD'].includes(c.req.method) &&
+        /^(?:runtime|runs(?:\/[a-f0-9-]{36})?|artifacts\/[a-f0-9-]{36})$/.test(suffix)
+      )
+        return next();
+      return c.json({ error: 'Read-only workflow access required' }, 403);
+    }
 
     const session = getCookie(c, 'loop_session');
     if (!session || !verifySession(token, session)) {

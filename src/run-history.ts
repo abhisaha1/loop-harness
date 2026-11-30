@@ -42,9 +42,15 @@ export function openRunHistory(path: string) {
     CREATE INDEX IF NOT EXISTS observed_run_events ON observed_events(run_id,id);
     PRAGMA foreign_keys=ON;`);
 
-  function start(workflowId: string, version: string, nodeId: string, now = Date.now()) {
-    const id = randomUUID();
-    db.prepare(`INSERT INTO observed_runs VALUES(?,?,?,?,?,?,NULL,'running',?,NULL,NULL)`).run(
+  function start(
+    workflowId: string,
+    version: string,
+    nodeId: string,
+    now = Date.now(),
+    id: string = randomUUID(),
+    nextRunAt: number | null = null,
+  ) {
+    db.prepare(`INSERT INTO observed_runs VALUES(?,?,?,?,?,?,NULL,'running',?,NULL,?)`).run(
       id,
       workflowId,
       version,
@@ -52,6 +58,7 @@ export function openRunHistory(path: string) {
       now,
       now,
       nodeId,
+      nextRunAt,
     );
     return id;
   }

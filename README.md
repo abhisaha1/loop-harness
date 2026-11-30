@@ -4,13 +4,13 @@
 
 Turn a goal into connected jobs, edit the workflow on a canvas, save versioned drafts and inspect execution history. Loop Harness is designed for self-hosting on a Raspberry Pi 5 or a Linux computer, without mandatory additional API or hosting fees.
 
-> **MVP:** The editor, mock execution and persistent run history are available today. Real autonomous execution and self-evolving workflows are the direction of the project, not completed features.
+> **MVP in development.** Build and activate a workflow to run it manually or on a schedule. Automatic graph evolution is still in development.
 
 ## What works today
 
 | Capability | Status |
 | --- | --- |
-| Visual workflow canvas and job configuration | Available for mock-agent graphs |
+| Visual workflow canvas and job configuration | Agents, actions, conditions, and timers |
 | Workflow drafts and version history | Persisted in SQLite |
 | Mock preview execution | Available |
 | Run history and step events | Persisted across restarts |
@@ -18,7 +18,9 @@ Turn a goal into connected jobs, edit the workflow on a canvas, save versioned d
 | Authenticated browser UI and HTTP API | Available |
 | Docker deployment | AMD64 and ARM64 CI-tested |
 | AI-generated editable drafts | Available with opt-in Codex planner; live provider unverified |
-| Real autonomous scheduling, agent execution and graph evolution | In development |
+| Saved workflow execution | Manual, daily, interval, and bounded continuous runs |
+| Google reporting and Newsroom actions | Optional connectors |
+| Automatic graph evolution | In development |
 
 ## Quick start
 
@@ -41,7 +43,7 @@ Open http://127.0.0.1:3000 and sign in with the token in
 `secrets/loop_auth_token`. The port is bound to host loopback by default.
 Workflow versions and run history survive restarts in a named Docker volume.
 For remote access, use an SSH tunnel or a trusted authenticated HTTPS proxy.
-See [deployment instructions](docs/DEPLOYMENT.md) for security and backups.
+See [deployment instructions](docs/DEPLOYMENT.md) for security and backups and the [workflow runtime guide](docs/DEPLOYMENT.md#workflow-runtime) for optional connectors and Hermes read access.
 
 ### Local development
 

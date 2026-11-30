@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useNodesState, useEdgesState, addEdge, type Connection } from '@xyflow/react';
-import { workflow } from '../../packages/shared/index';
+import { workflow, type Workflow } from '../../packages/shared/index';
 import { initialNodes, initialEdges } from './initial-graph';
 import { generateWorkflow, saveWorkflow, type SavedWorkflow } from './api';
+import { newJob, savedGraphToNodes, serializeJob, type NewStep } from './saved-graph';
 import { useRunHistory } from './use-run-history';
 export function useWorkspace() {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
@@ -14,18 +15,22 @@ export function useWorkspace() {
     synthesize: 'Summarize findings into concise reading items.',
     evaluate: 'Check relevance and evidence quality.',
   });
+  const [metric, setMetric] = useState<Workflow['metric']>({
+    name: 'relevance',
+    direction: 'maximize',
+  });
   const [goal, setGoal] = useState('Discover important AI developments worth reading.');
   const [tab, setTab] = useState('Logs'),
     [inspectorTab, setInspectorTab] = useState('Configuration');
   const [creating, setCreating] = useState(false),
     [draft, setDraft] = useState(''),
     [name, setName] = useState('AI reading inbox'),
-    [schedule, setSchedule] = useState('Manual'),
+    [schedule, setSchedule] = useState<Workflow['schedule']>({ type: 'manual' }),
     [query, setQuery] = useState(''),
     [nav, setNav] = useState(false),
     [inspect, setInspect] = useState(false);
   const [saved, setSaved] = useState<SavedWorkflow[]>([]),
-    [version, setVersion] = useState(''),
+    [selectedWorkflow, setSelectedWorkflow] = useState<SavedWorkflow>(),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
     [events, setEvents] = useState<{ nodeId: string; state: string; summary: string }[]>([]);
@@ -39,62 +44,50 @@ export function useWorkspace() {
   }, []);
   function load(item: SavedWorkflow) {
     const g = item.graph;
-    if (g.nodes.some((n) => n.type !== 'agent' || n.provider !== 'mock')) {
-      setMessage('This editor currently supports mock agent graphs only');
-      return;
-    }
+    setSelectedWorkflow(item.version ? item : undefined);
     history.selectWorkflow(g.id);
     setGoal(g.goal);
+    setMetric(g.metric);
     setName(g.goal.slice(0, 45));
-    setNodes(
-      g.nodes.map((n, i) => ({
-        id: n.id,
-        type: 'job',
-        position: { x: 0, y: i * 145 },
-        data: { label: n.id, kind: 'Agent', provider: 'Mock' },
+    setNodes(savedGraphToNodes(g));
+    setEdges(
+      g.edges.map((edge, i) => ({
+        id: String(i),
+        source: edge.from,
+        target: edge.to,
+        label: edge.when === 'always' ? undefined : edge.when,
       })),
     );
-    setEdges(g.edges.map((e, i) => ({ id: String(i), source: e.from, target: e.to })));
     setInstructions(
       Object.fromEntries(g.nodes.map((n) => [n.id, n.type === 'agent' ? n.instructions : ''])),
     );
     setSelected(g.entry);
-    setSchedule(
-      g.schedule.type === 'manual'
-        ? 'Manual'
-        : g.schedule.type === 'continuous'
-          ? 'Continuous'
-          : g.schedule.type,
-    );
-    setVersion(item.version);
+    setSchedule(g.schedule);
     setEvents([]);
     setNav(false);
-    setMessage('Loaded saved snapshot; save creates a new draft.');
+    setMessage('');
   }
   async function save(preview: boolean) {
     setBusy(true);
     setMessage('');
     try {
-      if (schedule !== 'Manual' && schedule !== 'Continuous')
-        throw Error('Only manual and continuous drafts are supported currently');
       const graph = workflow.parse({
         id: crypto.randomUUID(),
         goal,
-        metric: { name: 'relevance', direction: 'maximize' },
+        metric,
         status: 'draft',
-        schedule: { type: schedule.toLowerCase() },
-        entry: nodes[0]?.id,
-        nodes: nodes.map((n) => ({
-          id: n.id,
-          type: 'agent',
-          provider: 'mock',
-          instructions: instructions[n.id] || n.data.label,
+        schedule,
+        entry: nodes.find((node) => node.id === selectedWorkflow?.graph.entry)?.id ?? nodes[0]?.id,
+        nodes: nodes.map((node) => serializeJob(node, instructions[node.id])),
+        edges: edges.map((edge) => ({
+          from: edge.source,
+          to: edge.target,
+          when: edge.label === 'true' || edge.label === 'false' ? edge.label : 'always',
         })),
-        edges: edges.map((e) => ({ from: e.source, to: e.target })),
       });
       const item = await saveWorkflow(graph);
       setSaved((v) => [...v, item]);
-      setVersion(item.version);
+      setSelectedWorkflow(item);
       history.selectWorkflow(graph.id);
       setMessage('Draft snapshot saved');
       if (preview) {
@@ -127,31 +120,34 @@ export function useWorkspace() {
   }
   const active = nodes.find((n) => n.id === selected);
   function connect(c: Connection) {
-    setEdges((e) => addEdge(c, e));
+    const conditional = nodes.find((node) => node.id === c.source)?.data.spec?.type === 'condition';
+    setEdges((items) => {
+      if (!conditional) return addEdge(c, items);
+      const existing = items.filter((edge) => edge.source === c.source).map((edge) => edge.label);
+      const label = !existing.includes('true')
+        ? 'true'
+        : !existing.includes('false')
+          ? 'false'
+          : undefined;
+      return label ? addEdge({ ...c, id: crypto.randomUUID(), label }, items) : items;
+    });
   }
   function empty() {
     history.selectWorkflow('');
-    setVersion('');
+    setSelectedWorkflow(undefined);
     setEvents([]);
     setName('Untitled workflow');
     setGoal(draft);
+    setSchedule({ type: 'manual' });
     setNodes([]);
     setEdges([]);
     setSelected('');
     setCreating(false);
   }
-  function add() {
-    const id = crypto.randomUUID();
-    setNodes((n) => [
-      ...n,
-      {
-        id,
-        type: 'job',
-        position: { x: 0, y: n.length * 145 },
-        data: { label: 'New agent', kind: 'Agent', provider: 'Mock' },
-      },
-    ]);
-    setSelected(id);
+  function add(step: NewStep) {
+    const job = newJob(step, nodes.length);
+    setNodes((items) => [...items, job]);
+    setSelected(job.id);
     setInspect(true);
   }
   return {
@@ -165,6 +161,8 @@ export function useWorkspace() {
     instructions,
     setInstructions,
     goal,
+    metric,
+    setMetric,
     tab,
     setTab,
     inspectorTab,
@@ -183,7 +181,9 @@ export function useWorkspace() {
     inspect,
     setInspect,
     saved,
-    version,
+    version: selectedWorkflow?.version ?? '',
+    selectedWorkflow,
+    setSaved,
     busy,
     message,
     events,

@@ -1,7 +1,6 @@
-import { Button } from '../components/ui/button';
 import type { WorkspaceState } from './use-workspace';
 
-import { Plus } from 'lucide-react';
+import { newSteps, type NewStep } from './saved-graph';
 import { ReactFlow, Background, Controls, MarkerType } from '@xyflow/react';
 import { nodeTypes } from './job-card';
 export function WorkflowCanvas({
@@ -21,9 +20,23 @@ export function WorkflowCanvas({
       <section className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-11 items-center justify-between border-b border-border px-4 text-xs text-muted">
           <span>Workflow canvas</span>
-          <Button variant="outline" size="sm" onClick={add}>
-            <Plus size={13} /> Add agent
-          </Button>
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="Add step"
+              className="rounded bg-sidebar p-2"
+              value=""
+              onChange={(event) => add(event.target.value as NewStep)}
+            >
+              <option value="" disabled>
+                Add step
+              </option>
+              {Object.entries(newSteps).map(([action, label]) => (
+                <option key={action} value={action}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
         <div className="h-[480px] min-h-[420px] flex-1 lg:h-[540px]">
           <ReactFlow
