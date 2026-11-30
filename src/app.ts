@@ -25,6 +25,9 @@ import { openSkillLibrary, type SkillLibrary } from './skills';
 import { registerSkillRoutes } from './routes/skills';
 import { openHandoffs } from './handoffs';
 import { openMemory } from './memory';
+import { createEvolutionEvaluator } from './evolution-evaluator';
+import { createEvolutionProposer } from './evolution-proposer';
+import { openEvolutionHistory } from './evolution-history';
 import { registerObservabilityRoutes } from './routes/observability';
 
 export function createApp(
@@ -103,7 +106,28 @@ function configureRuntime() {
   const artifacts = openArtifacts(databasePath, root);
   const handoffs = openHandoffs(databasePath);
   const memory = openMemory(databasePath);
+  const evolutionId = process.env.LOOP_EVOLUTION_WORKFLOW;
+  const fixture = process.env.LOOP_EVOLUTION_FIXTURE;
+  const rubric = process.env.LOOP_EVOLUTION_RUBRIC;
+  const judgeModel = process.env.LOOP_EVOLUTION_JUDGE_MODEL;
+  if (evolutionId && (!fixture || !rubric || !judgeModel || !process.env.OPENCODE_API_KEY))
+    throw Error('Evolution requires fixture, rubric, judge model and OpenCode credentials');
+  const evolution = evolutionId && fixture && rubric && judgeModel
+    ? {
+        workflowId: evolutionId,
+        fixture,
+        minimumImprovement: 5,
+        history: openEvolutionHistory(databasePath),
+        propose: createEvolutionProposer(opencode),
+        evaluate: createEvolutionEvaluator(opencode, openCodeProvider({
+          apiKey: process.env.OPENCODE_API_KEY ?? '',
+          model: judgeModel,
+          baseUrl: process.env.LOOP_OPENCODE_BASE_URL,
+        }), rubric),
+      }
+    : undefined;
   const runtime = createRuntime(store, history, openScheduler(databasePath), artifacts, {
+    evolution,
     collect,
     newsroom,
     skills,
