@@ -50,7 +50,7 @@ async function githubJson(url: string): Promise<GithubResponse> {
     signal: AbortSignal.timeout(20000),
   });
   if (!response.ok) throw Error(`GitHub returned HTTP ${response.status}`);
-    return (await response.json()) as GithubResponse;
+  return (await response.json()) as GithubResponse;
 }
 
 function metadata(content: string, path: string) {
@@ -102,7 +102,11 @@ export function openSkillLibrary(directory: string) {
 
   async function install(source: string, path: string, ref: string, revision: string) {
     const { owner, repo } = repository(source);
-    if (!path || path.length > 500 || path.split('/').some((part) => !part || part === '.' || part === '..'))
+    if (
+      !path ||
+      path.length > 500 ||
+      path.split('/').some((part) => !part || part === '.' || part === '..')
+    )
       throw Error('Invalid skill path');
     if (!path.endsWith('/SKILL.md')) throw Error('Choose a skill folder containing SKILL.md');
     if (!ref || ref.length > 200) throw Error('Invalid Git reference');
@@ -112,12 +116,16 @@ export function openSkillLibrary(directory: string) {
     );
     if (result.encoding !== 'base64' || typeof result.content !== 'string')
       throw Error('GitHub did not return a skill document');
-    if (result.sha !== revision) throw Error('Skill changed while browsing; browse the repository again');
+    if (result.sha !== revision)
+      throw Error('Skill changed while browsing; browse the repository again');
     const content = Buffer.from(result.content.replace(/\s/g, ''), 'base64').toString('utf8');
     if (!content.trim() || Buffer.byteLength(content) > 128 * 1024)
       throw Error('Skill document must be between 1 byte and 128 KB');
     const { name, description } = metadata(content, path);
-    const id = createHash('sha256').update(`${owner}/${repo}:${path}:${revision}`).digest('hex').slice(0, 24);
+    const id = createHash('sha256')
+      .update(`${owner}/${repo}:${path}:${revision}`)
+      .digest('hex')
+      .slice(0, 24);
     const stored: StoredSkill = {
       id,
       name,
@@ -138,7 +146,9 @@ export function openSkillLibrary(directory: string) {
     await mkdir(directory, { recursive: true, mode: 0o700 });
     const files = (await readdir(directory)).filter((name) => /^[a-f0-9]{24}\.json$/.test(name));
     const skills = await Promise.all(
-      files.map(async (file) => JSON.parse(await readFile(join(directory, file), 'utf8')) as StoredSkill),
+      files.map(
+        async (file) => JSON.parse(await readFile(join(directory, file), 'utf8')) as StoredSkill,
+      ),
     );
     return skills.map(summary).sort((a, b) => a.name.localeCompare(b.name));
   }

@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react';
 import type { WorkspaceState } from './use-workspace';
 import { RunPanel } from './run-panel';
 import { NewsroomPanel } from './newsroom-panel';
-import { Textarea } from '../components/ui/textarea';
-import { Button } from '../components/ui/button';
 import {
   fetchArtifacts,
   fetchHandoffs,
@@ -13,7 +11,8 @@ import {
   type HandoffReceipt,
   type LearningRecord,
 } from './run-api';
-import { FileText, Brain, GitBranch, Terminal } from 'lucide-react';
+import { Terminal } from 'lucide-react';
+import { ActivityOutputs } from './activity-outputs';
 export function ActivityPanel({
   message,
   tab,
@@ -58,7 +57,8 @@ export function ActivityPanel({
           if (current) setArtifacts(data);
         }
       } catch (error) {
-        if (current) setViewMessage(error instanceof Error ? error.message : 'Unable to load this view');
+        if (current)
+          setViewMessage(error instanceof Error ? error.message : 'Unable to load this view');
       }
     };
     void load();
@@ -86,7 +86,10 @@ export function ActivityPanel({
 
   return (
     <>
-      <section id="activity-panel" className="flex min-h-0 max-h-[38dvh] shrink-0 flex-col overflow-y-auto border-t border-border">
+      <section
+        id="activity-panel"
+        className="flex min-h-0 max-h-[38dvh] shrink-0 flex-col overflow-y-auto border-t border-border"
+      >
         {message && (
           <p role="status" className="px-5 py-2 text-xs text-muted">
             {message}
@@ -106,9 +109,15 @@ export function ActivityPanel({
             </button>
           ))}
         </nav>
-        {viewMessage && <p role="alert" className="px-5 py-3 text-xs text-amber-300">{viewMessage}</p>}
+        {viewMessage && (
+          <p role="alert" className="px-5 py-3 text-xs text-amber-300">
+            {viewMessage}
+          </p>
+        )}
         {!workflowId ? (
-          <p className="px-5 py-5 text-xs text-muted">Save or select a workflow to inspect its outputs.</p>
+          <p className="px-5 py-5 text-xs text-muted">
+            Save or select a workflow to inspect its outputs.
+          </p>
         ) : tab === 'Logs' ? (
           <>
             <RunPanel runs={runs} events={runEvents} currentRun={currentRun} />
@@ -118,48 +127,26 @@ export function ActivityPanel({
             </div>
             {events.map((event, index) => (
               <div key={index} className="border-t border-border px-5 py-2 text-xs">
-                <strong>{event.nodeId} · {event.state}</strong>
+                <strong>
+                  {event.nodeId} · {event.state}
+                </strong>
                 <p className="mt-1 whitespace-pre-wrap break-words text-muted">{event.summary}</p>
               </div>
             ))}
           </>
-        ) : tab === 'Handoffs' ? (
-          <div className="space-y-2 p-4">
-            {handoffs.length ? handoffs.map((handoff, index) => (
-              <article key={`${handoff.run}-${handoff.job}-${index}`} className="rounded border border-border p-3 text-xs">
-                <div className="flex items-center gap-2 font-medium"><GitBranch size={13} /> {handoff.job} <span className="text-muted">run {handoff.run.slice(0, 8)}</span></div>
-                <p className="mt-2 whitespace-pre-wrap break-words text-muted">{handoff.summary}</p>
-                {handoff.nextActions.length > 0 && <p className="mt-2">Next: {handoff.nextActions.join(' · ')}</p>}
-                {handoff.questions.length > 0 && <p className="mt-1">Questions: {handoff.questions.join(' · ')}</p>}
-                {handoff.artifactIds.map((id) => <p key={id} className="mt-1 text-muted">Artifact {id.slice(0, 8)}</p>)}
-              </article>
-            )) : <p className="text-xs text-muted">No handoffs yet. Run this workflow to save each step’s summary and artifact references here.</p>}
-          </div>
-        ) : tab === 'Learnings' ? (
-          <div className="space-y-3 p-4">
-            <form className="flex items-end gap-2" onSubmit={(event) => { event.preventDefault(); void addLearning(); }}>
-              <label className="flex-1 text-xs text-muted">Save a learning for future Agent steps
-                <Textarea className="mt-1" rows={2} maxLength={4000} value={learningDraft} onChange={(event) => setLearningDraft(event.target.value)} placeholder="Record a useful finding or preference…" />
-              </label>
-              <Button size="sm" disabled={savingLearning || !learningDraft.trim()}>{savingLearning ? 'Saving…' : 'Save learning'}</Button>
-            </form>
-            {learnings.length ? learnings.map((learning) => (
-              <article key={learning.id} className="rounded border border-border p-3 text-xs">
-                <div className="flex items-center gap-2 font-medium"><Brain size={13} /> {learning.source} <time className="text-muted">{new Date(Number(learning.created)).toLocaleString()}</time></div>
-                <p className="mt-2 whitespace-pre-wrap break-words text-muted">{learning.body}</p>
-              </article>
-            )) : <p className="text-xs text-muted">No learnings saved yet. Add one above; matching learnings are included in later Agent prompts for this workflow.</p>}
-          </div>
-        ) : (
-          <div className="space-y-2 p-4">
-            {artifacts.length ? artifacts.map((artifact) => (
-              <article key={artifact.id} className="flex items-center justify-between gap-3 rounded border border-border p-3 text-xs">
-                <div className="min-w-0"><div className="flex items-center gap-2 font-medium"><FileText size={13} /> {artifact.name}</div><p className="mt-1 text-muted">Run {artifact.run.slice(0, 8)} · {Number(artifact.size).toLocaleString()} bytes · SHA-256 {artifact.checksum.slice(0, 12)}…</p></div>
-                <a className="shrink-0 underline" href={'/api/workflows/' + encodeURIComponent(workflowId) + '/artifacts/' + encodeURIComponent(artifact.id)}>Download</a>
-              </article>
-            )) : <p className="text-xs text-muted">No artifacts yet. Run an action such as Write artifact, Google reports, or Newsroom to create one.</p>}
-          </div>
-        )}
+        ) : workflowId ? (
+          <ActivityOutputs
+            tab={tab}
+            workflowId={workflowId}
+            handoffs={handoffs}
+            learnings={learnings}
+            artifacts={artifacts}
+            learningDraft={learningDraft}
+            setLearningDraft={setLearningDraft}
+            addLearning={addLearning}
+            savingLearning={savingLearning}
+          />
+        ) : null}
       </section>
     </>
   );

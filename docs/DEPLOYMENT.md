@@ -69,9 +69,25 @@ and drops privileges. Only CHOWN, DAC_OVERRIDE, SETUID, SETGID and KILL are
 available. The init process uses KILL to forward shutdown signals to the non-root worker.
 The health endpoint is intentionally unauthenticated so Docker can probe
 the service; it contains no private data. Production startup fails without
-a token at least 32 characters long. No optional paid provider is enabled.
-Deploy an agent CLI and credential mount only when its adapter is implemented;
-do not supply secrets in image layers.
+a token at least 32 characters long. Do not supply provider secrets in image
+layers.
+
+### OpenCode AI provider
+
+The image includes OpenCode. By default, `LOOP_AI_PROVIDER=opencode` enables
+OpenCode for both goal-to-draft planning and agent steps, using
+`LOOP_OPENCODE_MODEL=opencode/big-pickle`. OpenCode free models may change
+availability. Put `OPENCODE_API_KEY` in the host `.env` file; Compose passes
+that one variable into the container. Keep `.env` private and out of version
+control. OpenCode session state uses the container's temporary `/tmp` area;
+the API key is supplied at startup and is not copied into persistent storage.
+`LOOP_AI_PROVIDER=codex` selects Codex for both roles;
+`LOOP_PLANNER` and `LOOP_EXEC_PROVIDER` can independently override it. Set a
+role variable to `disabled` to turn that role off. `LOOP_OPENCODE_MODEL` can
+select a different provider/model ID. No paid fallback is configured. The
+OpenCode agent profile denies all tools and runs outside the application
+directory, so it returns text only; connect workflow actions explicitly as
+action steps.
 
 ## Validation
 

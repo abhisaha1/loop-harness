@@ -10,7 +10,10 @@ export function registerSkillRoutes(app: Hono, library?: SkillLibrary) {
       const skills = await library.browse(source);
       return c.json(skills);
     } catch (error) {
-      return c.json({ error: error instanceof Error ? error.message : 'Unable to browse skills' }, 400);
+      return c.json(
+        { error: error instanceof Error ? error.message : 'Unable to browse skills' },
+        400,
+      );
     }
   });
   app.post('/api/skills', async (c) => {
@@ -24,9 +27,15 @@ export function registerSkillRoutes(app: Hono, library?: SkillLibrary) {
     )
       return c.json({ error: 'A GitHub source, skill path and ref are required' }, 400);
     try {
-      return c.json(await library.install(input.source, input.path, input.ref, input.revision), 201);
+      return c.json(
+        await library.install(input.source, input.path, input.ref, input.revision),
+        201,
+      );
     } catch (error) {
-      return c.json({ error: error instanceof Error ? error.message : 'Unable to install skill' }, 400);
+      return c.json(
+        { error: error instanceof Error ? error.message : 'Unable to install skill' },
+        400,
+      );
     }
   });
   app.delete('/api/skills/:id', async (c) => {

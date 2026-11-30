@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openHandoffs } from './handoffs';
-it('persists immutable selected handoffs across restart', () => {
+it('persists and refreshes selected handoffs across restart', () => {
   const dir = mkdtempSync(join(tmpdir(), 'handoff-'));
   try {
     const path = join(dir, 'db');
@@ -19,7 +19,8 @@ it('persists immutable selected handoffs across restart', () => {
     h = openHandoffs(path);
     expect(h.get('w', 'r', 'j')).toEqual(value);
     expect(h.get('other', 'r', 'j')).toBeUndefined();
-    expect(() => h.save('w', 'r', 'j', value)).toThrow();
+    h.save('w', 'r', 'j', { ...value, summary: 'refreshed summary' });
+    expect(h.get('w', 'r', 'j')?.summary).toBe('refreshed summary');
     expect(() => h.save('w', 'r', 'k', { ...value, summary: 'x'.repeat(2001) })).toThrow();
     h.close();
   } finally {

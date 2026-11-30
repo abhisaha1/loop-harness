@@ -75,7 +75,9 @@ export function authMiddleware(
       const suffix = c.req.path.startsWith(base + '/') ? c.req.path.slice(base.length + 1) : '';
       if (
         ['GET', 'HEAD'].includes(c.req.method) &&
-        /^(?:runtime|runs(?:\/[a-f0-9-]{36})?|handoffs|learnings|artifacts(?:\/[a-f0-9-]{36})?)$/.test(suffix)
+        /^(?:runtime|runs(?:\/[a-f0-9-]{36})?|handoffs|learnings|artifacts(?:\/[a-f0-9-]{36})?)$/.test(
+          suffix,
+        )
       )
         return next();
       return c.json({ error: 'Read-only workflow access required' }, 403);

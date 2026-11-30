@@ -65,11 +65,16 @@ export async function step(
     if (n.skill) {
       const content = await options.resolveSkill?.(n.skill);
       if (!content)
-        return { state: 'blocked', cursor: { ...cursor, summary: 'Selected skill is not installed' } };
+        return {
+          state: 'blocked',
+          cursor: { ...cursor, summary: 'Selected skill is not installed' },
+        };
       skill = '\n\nInstalled skill instructions:\n' + content;
     }
     const learnings = options.searchLearnings?.(n.instructions) ?? [];
-    const learned = learnings.length ? '\n\nRelevant workflow learnings:\n' + learnings.join('\n') : '';
+    const learned = learnings.length
+      ? '\n\nRelevant workflow learnings:\n' + learnings.join('\n')
+      : '';
     const provider =
       options.providers?.[n.provider] ?? (n.provider === 'mock' ? mockProvider : undefined);
     if (!provider) return { state: 'blocked', cursor };

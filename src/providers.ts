@@ -13,7 +13,11 @@ export const mockProvider: Provider = {
       : { status: 'success', summary: prompt.slice(0, 4000) };
   },
 };
-export function cliProvider(kind: 'codex' | 'opencode', enabled = false): Provider {
+export function cliProvider(
+  kind: 'codex' | 'opencode',
+  enabled = false,
+  model = 'opencode/big-pickle',
+): Provider {
   return {
     async run(prompt, signal) {
       if (!enabled)
@@ -26,11 +30,12 @@ export function cliProvider(kind: 'codex' | 'opencode', enabled = false): Provid
         const args =
           kind === 'codex'
             ? ['exec', '--sandbox', 'read-only', '-']
-            : ['run', '--model', 'opencode/big-pickle', prompt];
+            : ['run', '--agent', 'loop', '--model', model, prompt];
         const child = spawn(kind, args, {
           stdio: ['pipe', 'pipe', 'pipe'],
           signal,
           env: process.env,
+          cwd: kind === 'opencode' ? '/tmp' : undefined,
         });
         let out = '',
           err = '',
@@ -54,18 +59,28 @@ export function cliProvider(kind: 'codex' | 'opencode', enabled = false): Provid
             summary: 'Provider unavailable or interrupted',
           }),
         );
-        child.on('close', (code) =>
+        child.on('close', (code) => {
+          const quotaReached =
+            kind === 'opencode' && /free usage limit|quota|rate limit|429/i.test(err);
+          const authFailed = kind === 'opencode' && /auth|401|403/i.test(err);
           finish({
             status: signal.aborted
               ? 'cancelled'
               : code === 0
                 ? 'success'
-                : /quota|rate limit|429|auth/i.test(err)
+                : quotaReached || authFailed
                   ? 'blocked'
                   : 'failed',
-            summary: code === 0 ? out : 'Provider execution did not succeed',
-          }),
-        );
+            summary:
+              code === 0
+                ? out
+                : quotaReached
+                  ? 'OpenCode free usage limit reached'
+                  : authFailed
+                    ? 'OpenCode authentication failed'
+                    : 'Provider execution did not succeed',
+          });
+        });
         child.stdin.end(kind === 'codex' ? prompt : undefined);
       });
     },

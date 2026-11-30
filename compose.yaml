@@ -12,6 +12,12 @@ services:
       LOOP_DB_PATH: /data/loop.sqlite
       LOOP_ARTIFACT_DIR: /data/artifacts
       LOOP_AUTH_TOKEN_FILE: /run/secrets/loop_auth_token
+      LOOP_AI_PROVIDER: ${LOOP_AI_PROVIDER:-opencode}
+      LOOP_OPENCODE_MODEL: ${LOOP_OPENCODE_MODEL:-opencode/big-pickle}
+      OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
+      HOME: /tmp
+      XDG_DATA_HOME: /tmp
+      XDG_CONFIG_HOME: /app/opencode-config
     secrets:
       - loop_auth_token
     volumes:
