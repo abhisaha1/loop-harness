@@ -1,8 +1,13 @@
 import type { Hono } from 'hono';
 import { workflow } from '../../packages/shared/index';
 import type { openVersions } from '../versions';
+import type { createRuntime } from '../runtime/runtime';
 
-export function registerWorkflowRoutes(app: Hono, store: ReturnType<typeof openVersions>) {
+export function registerWorkflowRoutes(
+  app: Hono,
+  store: ReturnType<typeof openVersions>,
+  runtime?: ReturnType<typeof createRuntime>,
+) {
   app.get('/api/workflows', (c) => c.json(store.list()));
   app.post('/api/workflows', async (c) => {
     const parsed = workflow.safeParse(await c.req.json().catch(() => null));
@@ -17,6 +22,33 @@ export function registerWorkflowRoutes(app: Hono, store: ReturnType<typeof openV
     } catch {
       return c.json({ error: 'Unable to save draft' }, 409);
     }
+  });
+  app.post('/api/workflows/:id/versions', async (c) => {
+    const id = c.req.param('id');
+    const body = await c.req.json().catch(() => null);
+    const current = store.head(id);
+    if (!current || body?.expectedVersion !== current)
+      return c.json({ error: 'Workflow version changed. Reload it before saving.' }, 409);
+    const parsed = workflow.safeParse(body?.graph);
+    if (!parsed.success || parsed.data.id !== id || parsed.data.status !== 'draft')
+      return c.json({ error: 'A draft version for this workflow is required' }, 400);
+    let version: string;
+    try {
+      version = store.saveDraft(parsed.data, current);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      return c.json(
+        {
+          error:
+            message === 'Stale version'
+              ? 'Workflow changed on the server. Reload before saving.'
+              : 'Unable to save draft version. Check the workflow data and retry.',
+        },
+        409,
+      );
+    }
+    runtime?.cancelPending(id);
+    return c.json({ version, graph: parsed.data });
   });
   app.get('/api/workflows/:id', (c) => {
     const id = c.req.param('id'),

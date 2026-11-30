@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 import type { Edge } from '@xyflow/react';
 import { workflow } from '../../packages/shared/index';
-import { generateWorkflow, saveWorkflow, type SavedWorkflow } from './api';
+import { generateWorkflow, saveWorkflow, saveWorkflowVersion, type SavedWorkflow } from './api';
 import type { Job } from './job-card';
 import { serializeJob } from './saved-graph';
 import type { Workflow } from '../../packages/shared/index';
@@ -33,8 +33,10 @@ export function createWorkflowActions(state: Props) {
     state.setBusy(true);
     state.setMessage('');
     try {
+      const workflowId = state.selectedWorkflow?.graph.id ?? createId();
+      const expectedVersion = state.selectedWorkflow?.version;
       const graph = workflow.parse({
-        id: createId(),
+        id: workflowId,
         goal: state.goal,
         metric: state.metric,
         status: 'draft',
@@ -49,12 +51,26 @@ export function createWorkflowActions(state: Props) {
           when: edge.label === 'true' || edge.label === 'false' ? edge.label : 'always',
         })),
       });
-      const item = await saveWorkflow(graph);
-      state.setSaved((items) => [...items, item]);
+      const item = expectedVersion
+        ? await saveWorkflowVersion(workflowId, expectedVersion, graph)
+        : await saveWorkflow(graph);
+      state.setSaved((items) => {
+        const existing = items.some((saved) => saved.graph.id === workflowId);
+        return existing
+          ? items.map((saved) => (saved.graph.id === workflowId ? item : saved))
+          : [...items, item];
+      });
       state.setSelectedWorkflow(item);
-      state.history.selectWorkflow(graph.id);
-      window.history.pushState({}, '', '/workflows/' + encodeURIComponent(graph.id));
-      state.setMessage('Draft snapshot saved');
+      if (!expectedVersion) state.history.selectWorkflow(graph.id);
+      const path = '/workflows/' + encodeURIComponent(graph.id);
+      if (window.location.pathname !== path) window.history.pushState({}, '', path);
+      state.setMessage(
+        expectedVersion
+          ? state.selectedWorkflow?.graph.status === 'active'
+            ? 'Changes saved as a draft version. Activate it to use them.'
+            : 'Draft changes saved.'
+          : 'Draft workflow saved.',
+      );
       if (preview) await previewDraft(graph.id, state);
     } catch (error) {
       state.setMessage(error instanceof Error ? error.message : 'Request failed');

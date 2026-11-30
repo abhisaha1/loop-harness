@@ -89,5 +89,17 @@ export function openRuntimeQueue(db: DatabaseSync) {
       .all()
       .map((row) => String(row.id));
   }
-  return { register, state, enqueue, get, save, interrupt };
+  function cancelWorkflowPending(workflow: string) {
+    return transaction(db, () =>
+      db
+        .prepare(
+          `UPDATE scheduler_runs SET state='cancelled' WHERE state IN ('queued','waiting')
+          AND id IN (SELECT run FROM runtime_run_details WHERE run IN
+          (SELECT id FROM scheduler_runs WHERE workflow_id=?)) RETURNING id`,
+        )
+        .all(workflow)
+        .map((row) => String(row.id)),
+    );
+  }
+  return { register, state, enqueue, get, save, interrupt, cancelWorkflowPending };
 }

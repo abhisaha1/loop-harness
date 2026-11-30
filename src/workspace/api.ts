@@ -51,6 +51,21 @@ export async function saveWorkflow(graph: Workflow): Promise<SavedWorkflow> {
   return response.json();
 }
 
+export async function saveWorkflowVersion(
+  workflowId: string,
+  expectedVersion: string,
+  graph: Workflow,
+): Promise<SavedWorkflow> {
+  const response = await fetch('/api/workflows/' + encodeURIComponent(workflowId) + '/versions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ expectedVersion, graph }),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw Error(body?.error || 'Unable to save workflow changes');
+  return body;
+}
+
 export async function generateWorkflow(goal: string): Promise<Workflow> {
   const response = await fetch('/api/plan', {
     method: 'POST',
