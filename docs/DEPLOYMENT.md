@@ -10,7 +10,7 @@ Install Docker Engine and its Compose plugin. Clone this repository, then run:
 ```sh
 mkdir -p secrets
 chmod 700 secrets
-node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex') + '\\n')" > secrets/loop_auth_token
+node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))" > secrets/loop_auth_token
 chmod 600 secrets/loop_auth_token
 docker compose up -d --build
 docker compose ps
@@ -21,19 +21,23 @@ host loopback**, not to the public internet or LAN. For remote administration,
 use an SSH tunnel (`ssh -L 3000:127.0.0.1:3000 pi-host`) or a trusted
 authenticated reverse proxy with HTTPS. Do not publicly expose the port.
 
-The UI is static; **API requests require**
-`Authorization: Bearer <contents-of-secrets/loop_auth_token>`. The current UI does not provide a login flow. For browser access, use a trusted\nauthenticated reverse proxy that injects the bearer token; API clients can\ncall the backend directly:
+The browser redirects to `/login` on first visit. Enter the generated token
+stored in `secrets/loop_auth_token`. The server sets a signed, HTTP-only,
+SameSite=Strict cookie that expires after 24 hours; the browser never receives
+the underlying token as a JavaScript value.
+
+API clients and agent integrations authenticate using a bearer token:
 
 ```sh
 curl -H "Authorization: Bearer $(cat secrets/loop_auth_token)" http://127.0.0.1:3000/api/workflows
 ```
 
-For agent integration, use the same bearer token only over local loopback or
-an encrypted authenticated tunnel; never embed it in an agent prompt, workflow,
-URL parameter, committed file or browser-visible JavaScript. MCP transport
-exposure is not implemented by this issue; the auth contract applies when
-an MCP HTTP route is added. Rotate tokens by changing the secret file and
-recreating the container.
+Send tokens only over local loopback or an encrypted authenticated tunnel;
+never embed them in an agent prompt, workflow, URL parameter, committed file
+or browser-visible JavaScript. MCP transport exposure is not implemented by
+this issue; the auth contract applies when an MCP HTTP route is added.
+Rotate tokens by replacing the secret file and recreating the container.
+Existing browser sessions become invalid after rotation.
 
 ## Persistent storage and restart
 
@@ -68,6 +72,7 @@ do not supply secrets in image layers.
 
 ## Validation
 
-CI runs build, lint and unit tests on x64 and ARM64 Node. A multi-platform
-container build and **on-device Pi 5 startup/restart + measured memory**
-are still required before claiming hardware certification.
+CI runs unit tests and Docker Compose smoke tests on x64 and ARM64. The
+Compose test creates a workflow and checks persistence after a restart.
+**On-device Pi 5 startup/restart and measured memory/CPU usage** are still
+required before claiming hardware certification.
