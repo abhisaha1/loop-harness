@@ -4,6 +4,8 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Textarea } from '../components/ui/textarea';
 import type { WorkspaceState } from './use-workspace';
+import { StepConnections } from './step-connections';
+import { StepHistory } from './step-history';
 
 import { Settings2, X, Play } from 'lucide-react';
 export function JobInspector({
@@ -20,6 +22,10 @@ export function JobInspector({
   skills,
   runEvents,
   currentRun,
+  edges,
+  connect,
+  removeStep,
+  removeEdge,
 }: WorkspaceState) {
   const stepEvents = runEvents.filter((event) => event.nodeId === selected);
   return (
@@ -154,32 +160,20 @@ export function JobInspector({
                   <Button disabled variant="outline" className="w-full">
                     <Play size={13} /> Run standalone
                   </Button>
+                  <StepConnections
+                    active={active}
+                    edges={edges}
+                    nodes={nodes}
+                    selected={selected}
+                    connect={connect}
+                    removeEdge={removeEdge}
+                    removeStep={removeStep}
+                  />
                 </>
               ) : inspectorTab === 'Context' ? (
                 <p className="text-muted">Target: 4K tokens. No execution context yet.</p>
               ) : (
-                stepEvents.length ? (
-                  <div className="space-y-3">
-                    {stepEvents.map((event, index) => (
-                      <article key={`${event.runId}-${index}`} className="border-b border-border pb-3">
-                        <div className="font-medium text-foreground">{event.state}</div>
-                        <p className="mt-1 whitespace-pre-wrap break-words text-muted">{event.summary}</p>
-                        <time className="mt-1 block text-muted">{new Date(event.occurredAt).toLocaleString()}</time>
-                        {event.artifacts.map((id) => (
-                          <a
-                            key={id}
-                            className="mt-2 block underline"
-                            href={'/api/workflows/' + encodeURIComponent(currentRun?.workflowId ?? '') + '/artifacts/' + encodeURIComponent(id)}
-                          >
-                            Download artifact
-                          </a>
-                        ))}
-                      </article>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-muted">No executions of this step in the latest run. See workflow run history in the activity panel below.</p>
-                )
+                <StepHistory events={stepEvents} workflowId={currentRun?.workflowId} />
               )}
             </div>
           </>

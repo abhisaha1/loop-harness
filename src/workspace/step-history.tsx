@@ -1,0 +1,44 @@
+import type { StepReceipt } from './run-api';
+
+type Props = {
+  events: StepReceipt[];
+  workflowId?: string;
+};
+
+export function StepHistory({ events, workflowId }: Props) {
+  if (!events.length)
+    return (
+      <p className="text-muted">
+        No executions of this step in the latest run. See workflow run history in the activity panel
+        below.
+      </p>
+    );
+
+  return (
+    <div className="space-y-3">
+      {events.map((event, index) => (
+        <article key={`${event.runId}-${index}`} className="border-b border-border pb-3">
+          <div className="font-medium text-foreground">{event.state}</div>
+          <p className="mt-1 whitespace-pre-wrap break-words text-muted">{event.summary}</p>
+          <time className="mt-1 block text-muted">
+            {new Date(event.occurredAt).toLocaleString()}
+          </time>
+          {event.artifacts.map((id) => (
+            <a
+              key={id}
+              className="mt-2 block underline"
+              href={
+                '/api/workflows/' +
+                encodeURIComponent(workflowId ?? '') +
+                '/artifacts/' +
+                encodeURIComponent(id)
+              }
+            >
+              Download artifact
+            </a>
+          ))}
+        </article>
+      ))}
+    </div>
+  );
+}

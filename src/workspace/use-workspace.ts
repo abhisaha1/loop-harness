@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { useNodesState, useEdgesState, addEdge, type Connection } from '@xyflow/react';
-import { workflow, type Workflow } from '../../packages/shared/index';
+import { useNodesState, useEdgesState, type Connection } from '@xyflow/react';
+import type { Workflow } from '../../packages/shared/index';
 import { initialNodes, initialEdges } from './initial-graph';
-import { generateWorkflow, listSkills, saveWorkflow, type SavedWorkflow, type SkillSummary } from './api';
-import { newJob, savedGraphToNodes, serializeJob, type NewStep } from './saved-graph';
+import { listSkills, type SavedWorkflow, type SkillSummary } from './api';
+import { newJob, savedGraphToNodes, type NewStep } from './saved-graph';
 import { useRunHistory } from './use-run-history';
-import { createId } from './create-id';
+import { connectWorkflowSteps, insertWorkflowStep } from './graph-editing';
+import { createWorkflowActions } from './use-workflow-actions';
 export function useWorkspace() {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const history = useRunHistory();
@@ -76,70 +77,29 @@ export function useWorkspace() {
     setNav(false);
     setMessage('');
   }
-  async function save(preview: boolean) {
-    setBusy(true);
-    setMessage('');
-    try {
-      const graph = workflow.parse({
-        id: createId(),
-        goal,
-        metric,
-        status: 'draft',
-        schedule,
-        entry: nodes.find((node) => node.id === selectedWorkflow?.graph.entry)?.id ?? nodes[0]?.id,
-        nodes: nodes.map((node) => serializeJob(node, instructions[node.id])),
-        edges: edges.map((edge) => ({
-          from: edge.source,
-          to: edge.target,
-          when: edge.label === 'true' || edge.label === 'false' ? edge.label : 'always',
-        })),
-      });
-      const item = await saveWorkflow(graph);
-      setSaved((v) => [...v, item]);
-      setSelectedWorkflow(item);
-      history.selectWorkflow(graph.id);
-      setMessage('Draft snapshot saved');
-      if (preview) {
-        const run = await fetch('/api/workflows/' + graph.id + '/preview', { method: 'POST' });
-        if (!run.ok) throw Error('Preview failed');
-        const result = await run.json();
-        setEvents(result.events);
-        await history.refresh(graph.id, result.runId);
-        setTab('Logs');
-        setMessage('Mock preview: ' + result.state);
-      }
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'Request failed');
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function generate() {
-    setBusy(true);
-    setMessage('');
-    try {
-      load({ version: '', graph: await generateWorkflow(draft) });
-      setCreating(false);
-      setMessage('AI draft generated; review and save it.');
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'Planning failed');
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { save, generate } = createWorkflowActions({
+    goal,
+    metric,
+    schedule,
+    selectedWorkflow,
+    nodes,
+    edges,
+    instructions,
+    draft,
+    history,
+    setSaved,
+    setSelectedWorkflow,
+    setEvents,
+    setTab,
+    setBusy,
+    setMessage,
+    setCreating,
+    load,
+  });
   const active = nodes.find((n) => n.id === selected);
   function connect(c: Connection) {
     const conditional = nodes.find((node) => node.id === c.source)?.data.spec?.type === 'condition';
-    setEdges((items) => {
-      if (!conditional) return addEdge(c, items);
-      const existing = items.filter((edge) => edge.source === c.source).map((edge) => edge.label);
-      const label = !existing.includes('true')
-        ? 'true'
-        : !existing.includes('false')
-          ? 'false'
-          : undefined;
-      return label ? addEdge({ ...c, id: createId(), label }, items) : items;
-    });
+    setEdges((items) => connectWorkflowSteps(items, c.source, c.target, conditional));
   }
   function empty() {
     history.selectWorkflow('');
@@ -155,9 +115,32 @@ export function useWorkspace() {
   }
   function add(step: NewStep) {
     const job = newJob(step, nodes.length);
+    const source = nodes.find((node) => node.id === selected);
     setNodes((items) => [...items, job]);
+    if (source) {
+      const conditional = source.data.spec?.type === 'condition';
+      setEdges((items) => insertWorkflowStep(items, source.id, job.id, conditional));
+    }
     setSelected(job.id);
     setInspect(true);
+    setMessage(
+      source ? `Added ${job.data.label} after ${source.data.label}.` : `Added ${job.data.label}.`,
+    );
+  }
+  function removeStep(id: string) {
+    setNodes((items) => items.filter((node) => node.id !== id));
+    setEdges((items) => items.filter((edge) => edge.source !== id && edge.target !== id));
+    setInstructions((items) => {
+      const next = { ...items };
+      delete next[id];
+      return next;
+    });
+    setSelected('');
+    setInspect(false);
+    setMessage('Step removed.');
+  }
+  function removeEdge(id: string) {
+    setEdges((items) => items.filter((edge) => edge.id !== id));
   }
   return {
     nodes,
@@ -204,6 +187,8 @@ export function useWorkspace() {
     save,
     active,
     connect,
+    removeStep,
+    removeEdge,
     empty,
     generate,
     add,

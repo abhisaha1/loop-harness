@@ -63,12 +63,18 @@ export function createApp(
 const databasePath = process.env.LOOP_DB_PATH ?? ':memory:';
 const skills = openSkillLibrary(
   process.env.LOOP_SKILLS_DIR ??
-    (databasePath === ':memory:' ? join(process.cwd(), '.loop-harness-skills') : join(dirname(databasePath), 'skills')),
+    (databasePath === ':memory:'
+      ? join(process.cwd(), '.loop-harness-skills')
+      : join(dirname(databasePath), 'skills')),
 );
 export const store = openVersions(databasePath);
 export const history = openRunHistory(databasePath);
 const token = loadAuthToken();
 const hermes = loadHermesReadAccess();
+const aiProvider = process.env.LOOP_AI_PROVIDER ?? '';
+const opencode = (enabled: boolean) =>
+  cliProvider('opencode', enabled, process.env.LOOP_OPENCODE_MODEL ?? 'opencode/big-pickle');
+const codex = (enabled: boolean) => cliProvider('codex', enabled);
 function configureRuntime() {
   const root = process.env.LOOP_ARTIFACT_DIR;
   const googleDirectory = process.env.LOOP_GOOGLE_CREDENTIALS;
@@ -93,7 +99,11 @@ function configureRuntime() {
     handoffs,
     memory,
     providers:
-      process.env.LOOP_EXEC_PROVIDER === 'codex' ? { codex: cliProvider('codex', true) } : {},
+      (process.env.LOOP_EXEC_PROVIDER ?? aiProvider) === 'opencode'
+        ? { opencode: opencode(true) }
+        : (process.env.LOOP_EXEC_PROVIDER ?? aiProvider) === 'codex'
+          ? { codex: codex(true) }
+          : {},
   });
   return { artifacts, handoffs, memory, runtime };
 }
@@ -102,7 +112,11 @@ export const app = createApp(
   store,
   history,
   token,
-  process.env.LOOP_PLANNER === 'codex' ? cliProvider('codex', true) : undefined,
+  (process.env.LOOP_PLANNER ?? aiProvider) === 'opencode'
+    ? opencode(true)
+    : (process.env.LOOP_PLANNER ?? aiProvider) === 'codex'
+      ? codex(true)
+      : undefined,
   execution,
   hermes,
   skills,

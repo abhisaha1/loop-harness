@@ -33,7 +33,9 @@ export function openMemory(path: string) {
   function list(workflow: string, query = '') {
     if (query.trim()) return search(workflow, query, 10);
     return db
-      .prepare('SELECT id,source,body,created FROM learning_fts WHERE workflow=? ORDER BY CAST(created AS INTEGER) DESC LIMIT 100')
+      .prepare(
+        'SELECT id,source,body,created FROM learning_fts WHERE workflow=? ORDER BY CAST(created AS INTEGER) DESC LIMIT 100',
+      )
       .all(workflow);
   }
   return { add, search, list, prune, close: () => db.close() };

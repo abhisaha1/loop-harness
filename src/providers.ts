@@ -13,7 +13,11 @@ export const mockProvider: Provider = {
       : { status: 'success', summary: prompt.slice(0, 4000) };
   },
 };
-export function cliProvider(kind: 'codex' | 'opencode', enabled = false): Provider {
+export function cliProvider(
+  kind: 'codex' | 'opencode',
+  enabled = false,
+  model = 'opencode/big-pickle',
+): Provider {
   return {
     async run(prompt, signal) {
       if (!enabled)
@@ -26,11 +30,12 @@ export function cliProvider(kind: 'codex' | 'opencode', enabled = false): Provid
         const args =
           kind === 'codex'
             ? ['exec', '--sandbox', 'read-only', '-']
-            : ['run', '--model', 'opencode/big-pickle', prompt];
+            : ['run', '--agent', 'loop', '--model', model, prompt];
         const child = spawn(kind, args, {
           stdio: ['pipe', 'pipe', 'pipe'],
           signal,
           env: process.env,
+          cwd: kind === 'opencode' ? '/tmp' : undefined,
         });
         let out = '',
           err = '',

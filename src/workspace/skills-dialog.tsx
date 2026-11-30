@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { browseSkills, installSkill, removeSkill, type SkillListing, type SkillSummary } from './api';
+import {
+  browseSkills,
+  installSkill,
+  removeSkill,
+  type SkillListing,
+  type SkillSummary,
+} from './api';
 
 export function SkillsDialog({
   open,
@@ -70,10 +76,17 @@ export function SkillsDialog({
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 id="skills-title" className="font-semibold">Skill library</h2>
-            <p className="mt-1 text-sm text-muted">Browse public GitHub repositories for SKILL.md files, then install skills for Agent steps.</p>
+            <h2 id="skills-title" className="font-semibold">
+              Skill library
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              Browse public GitHub repositories for SKILL.md files, then install skills for Agent
+              steps.
+            </p>
           </div>
-          <Button variant="ghost" onClick={close}>Close</Button>
+          <Button variant="ghost" onClick={close}>
+            Close
+          </Button>
         </div>
         <div className="my-4 flex gap-2">
           <Input
@@ -86,12 +99,24 @@ export function SkillsDialog({
             {busy ? 'Loading…' : 'Browse'}
           </Button>
         </div>
-        {message && <p role="status" className="mb-3 text-sm text-muted">{message}</p>}
+        {message && (
+          <p role="status" className="mb-3 text-sm text-muted">
+            {message}
+          </p>
+        )}
         <div className="space-y-2">
           {catalog.map((skill) => {
-            const installed = skills.some((item) => item.source === skill.source && item.path === skill.path && item.revision === skill.revision);
+            const installed = skills.some(
+              (item) =>
+                item.source === skill.source &&
+                item.path === skill.path &&
+                item.revision === skill.revision,
+            );
             return (
-              <article key={skill.path} className="flex items-center justify-between gap-3 rounded border border-border p-3">
+              <article
+                key={skill.path}
+                className="flex items-center justify-between gap-3 rounded border border-border p-3"
+              >
                 <div className="min-w-0">
                   <div className="font-medium">{skill.name}</div>
                   <p className="text-xs text-muted">{skill.description}</p>
@@ -103,23 +128,36 @@ export function SkillsDialog({
               </article>
             );
           })}
-          {catalog.length === 0 && <p className="py-3 text-sm text-muted">Browse a repository to find skills.</p>}
+          {catalog.length === 0 && (
+            <p className="py-3 text-sm text-muted">Browse a repository to find skills.</p>
+          )}
         </div>
         <h3 className="mt-6 border-t border-border pt-4 text-sm font-medium">Installed skills</h3>
         <div className="mt-2 space-y-2">
           {skills.map((skill) => (
-            <article key={skill.id} className="flex items-center justify-between gap-3 rounded border border-border p-3">
+            <article
+              key={skill.id}
+              className="flex items-center justify-between gap-3 rounded border border-border p-3"
+            >
               <div className="min-w-0">
                 <div className="font-medium">{skill.name}</div>
                 <p className="text-xs text-muted">{skill.description}</p>
               </div>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => void uninstall(skill)}>Remove</Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void uninstall(skill)}
+              >
+                Remove
+              </Button>
             </article>
           ))}
           {skills.length === 0 && <p className="py-2 text-sm text-muted">No skills installed.</p>}
         </div>
         <p className="mt-4 border-t border-border pt-3 text-xs text-muted">
-          Skill files are instructions, not permissions. The selected Agent provider still controls available tools; review a skill before installing it.
+          Skill files are instructions, not permissions. The selected Agent provider still controls
+          available tools; review a skill before installing it.
         </p>
       </section>
     </div>

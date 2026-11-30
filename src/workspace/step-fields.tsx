@@ -62,7 +62,9 @@ export function StepFields({
           </select>
         </label>
         {node.skill && !skills.some((skill) => skill.id === node.skill) && (
-          <p className="text-amber-300">This skill is not installed on this Loop Harness instance.</p>
+          <p className="text-amber-300">
+            This skill is not installed on this Loop Harness instance.
+          </p>
         )}
       </>
     );

@@ -18,7 +18,7 @@ Turn a goal into connected jobs, edit the workflow on a canvas, save versioned d
 | Letterpad Newsroom story metadata | Optional, read-only |
 | Authenticated browser UI and HTTP API | Available |
 | Docker deployment | AMD64 and ARM64 CI-tested |
-| AI-generated editable drafts | Available with opt-in Codex planner; live provider unverified |
+| AI-generated editable drafts | OpenCode free model by default; Codex can be selected by configuration |
 | Saved workflow execution | Manual, daily, interval, and bounded continuous runs |
 | Google reporting and Newsroom actions | Optional connectors |
 | Automatic graph evolution | In development |
@@ -67,9 +67,18 @@ pnpm format:check
 pnpm build
 ```
 
-## AI-assisted draft creation
+## AI-assisted draft creation and execution
 
-Set `LOOP_PLANNER=codex` for the backend and install and authenticate the Codex CLI in its runtime environment. In the New workflow dialog, enter a goal and generate an editable draft of up to four mock-agent jobs. Review and save the draft before previewing it. The planner is disabled by default; live Codex execution has not been validated. Docker requires additional CLI and credential configuration.
+The Docker deployment installs OpenCode and selects `opencode/big-pickle` for
+draft planning and agent steps. Put `OPENCODE_API_KEY=...` in the host `.env`
+file; Compose passes only that key to the container. Keep `.env` private and
+out of version control. OpenCode free models may change availability.
+Set `LOOP_AI_PROVIDER=codex` to use Codex for both planning and execution, or
+override `LOOP_PLANNER`, `LOOP_EXEC_PROVIDER`, and `LOOP_OPENCODE_MODEL` in the
+Compose environment. There is no paid-model fallback. OpenCode runs use a
+text-only agent with its tools denied; workflow actions remain explicit,
+separately configured steps. Generate an editable draft in the New workflow
+dialog, review it, and save it before running.
 
 ## Skills
 

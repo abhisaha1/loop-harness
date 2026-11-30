@@ -27,7 +27,10 @@ export function registerObservabilityRoutes(
       const id = stores.memory.add(c.req.param('id'), input.source, input.body);
       return c.json({ id }, 201);
     } catch (error) {
-      return c.json({ error: error instanceof Error ? error.message : 'Unable to save learning' }, 400);
+      return c.json(
+        { error: error instanceof Error ? error.message : 'Unable to save learning' },
+        400,
+      );
     }
   });
 }

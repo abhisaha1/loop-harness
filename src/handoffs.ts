@@ -16,13 +16,10 @@ export function openHandoffs(path: string) {
   );
   function save(workflow: string, run: string, job: string, value: HandoffRecord) {
     const record = handoffRecord.parse(value);
-    db.prepare(`INSERT INTO handoff_records VALUES(?,?,?,?)
-      ON CONFLICT(workflow,run,job) DO UPDATE SET payload=excluded.payload`).run(
-      workflow,
-      run,
-      job,
-      JSON.stringify(record),
-    );
+    db.prepare(
+      `INSERT INTO handoff_records VALUES(?,?,?,?)
+      ON CONFLICT(workflow,run,job) DO UPDATE SET payload=excluded.payload`,
+    ).run(workflow, run, job, JSON.stringify(record));
   }
   function get(workflow: string, run: string, job: string) {
     const row = db
@@ -32,8 +29,16 @@ export function openHandoffs(path: string) {
   }
   function list(workflow: string, run?: string) {
     const rows = run
-      ? db.prepare('SELECT run,job,payload FROM handoff_records WHERE workflow=? AND run=? ORDER BY rowid').all(workflow, run)
-      : db.prepare('SELECT run,job,payload FROM handoff_records WHERE workflow=? ORDER BY rowid DESC LIMIT 100').all(workflow);
+      ? db
+          .prepare(
+            'SELECT run,job,payload FROM handoff_records WHERE workflow=? AND run=? ORDER BY rowid',
+          )
+          .all(workflow, run)
+      : db
+          .prepare(
+            'SELECT run,job,payload FROM handoff_records WHERE workflow=? ORDER BY rowid DESC LIMIT 100',
+          )
+          .all(workflow);
     return rows.map((row) => ({
       run: String(row.run),
       job: String(row.job),
