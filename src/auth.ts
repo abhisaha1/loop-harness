@@ -28,21 +28,21 @@ export function matchesToken(token: string, candidate: string) {
 
 export function createSession(token: string, now = Date.now()) {
   const expires = String(Math.floor(now / 1000) + sessionAgeSeconds);
-  const signature = createHmac('sha256', token).update('loop-session:' + expires).digest('hex');
+  const signature = createHmac('sha256', token)
+    .update('loop-session:' + expires)
+    .digest('hex');
   return expires + '.' + signature;
 }
 
 export function verifySession(token: string, session: string, now = Date.now()) {
   const [expires, signature, extra] = session.split('.');
-  if (
-    extra ||
-    !/^\d{10,}$/.test(expires ?? '') ||
-    !/^[a-f0-9]{64}$/.test(signature ?? '')
-  ) {
+  if (extra || !/^\d{10,}$/.test(expires ?? '') || !/^[a-f0-9]{64}$/.test(signature ?? '')) {
     return false;
   }
   if (Number(expires) * 1000 <= now) return false;
-  const expected = createHmac('sha256', token).update('loop-session:' + expires).digest('hex');
+  const expected = createHmac('sha256', token)
+    .update('loop-session:' + expires)
+    .digest('hex');
   return equal(expected, signature);
 }
 

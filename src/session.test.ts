@@ -31,12 +31,10 @@ test('local login authenticates browser API requests without exposing the secret
   expect(cookie).toContain('HttpOnly');
   expect(cookie).toContain('SameSite=Strict');
   expect(cookie).not.toContain(token);
-  expect(
-    (await app.request('/api/private', { headers: { cookie } })).status,
-  ).toBe(200);
-  expect(
-    (await app.request('/api/private', { method: 'POST', headers: { cookie } })).status,
-  ).toBe(403);
+  expect((await app.request('/api/private', { headers: { cookie } })).status).toBe(200);
+  expect((await app.request('/api/private', { method: 'POST', headers: { cookie } })).status).toBe(
+    403,
+  );
   expect(
     (
       await app.request('/api/private', {
