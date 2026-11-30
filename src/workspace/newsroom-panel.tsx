@@ -30,8 +30,12 @@ export function NewsroomPanel() {
           </div>
           {story.draftId && <div className="text-muted">Draft ID: {story.draftId}</div>}
           {story.publishedUrl && (
-            <a href={story.publishedUrl} target="_blank" rel="noopener noreferrer"
-              className="text-primary underline">
+            <a
+              href={story.publishedUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary underline"
+            >
               Published post
             </a>
           )}

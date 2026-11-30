@@ -15,12 +15,21 @@ test('reads actual Newsroom SQLite story columns without opening a writer', () =
       payload TEXT,state TEXT,mode TEXT,created_at TEXT,remote_id TEXT,
       public_url TEXT,written_day TEXT,published_day TEXT
     )`);
-    db.prepare(`INSERT INTO stories
+    db.prepare(
+      `INSERT INTO stories
       (id,account,source_url,source_title,payload,state,mode,created_at,remote_id,public_url)
-      VALUES (?,?,?,?,?,?,?,?,?,?)`).run(
-      'story-1', 'buildlog', 'https://example.com/source', 'An update',
-      '{"private":"body"}', 'published', 'publish', '2026-11-30T06:00:00Z',
-      'draft-1', 'https://letterpad.app/post/example',
+      VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      'story-1',
+      'buildlog',
+      'https://example.com/source',
+      'An update',
+      '{"private":"body"}',
+      'published',
+      'publish',
+      '2026-11-30T06:00:00Z',
+      'draft-1',
+      'https://letterpad.app/post/example',
     );
     db.close();
     const records = readNewsroomStories(path);

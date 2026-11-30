@@ -16,11 +16,13 @@ export type NewsroomStory = {
 export function readNewsroomStories(path: string, limit = 25): NewsroomStory[] {
   const database = new DatabaseSync(path, { readOnly: true });
   try {
-    const rows = database.prepare(
-      `SELECT id,account,source_title,source_url,state,mode,created_at,
+    const rows = database
+      .prepare(
+        `SELECT id,account,source_title,source_url,state,mode,created_at,
               remote_id,public_url
        FROM stories ORDER BY created_at DESC LIMIT ?`,
-    ).all(Math.max(1, Math.min(100, limit)));
+      )
+      .all(Math.max(1, Math.min(100, limit)));
     return rows.map((row) => ({
       id: String(row.id),
       account: String(row.account),
