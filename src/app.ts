@@ -16,6 +16,9 @@ import { registerRuntimeRoutes } from './routes/runtime';
 import { createRuntime } from './runtime/runtime';
 import { createGoogleCollector } from './connectors/google';
 import { configureNewsroom } from './connectors/newsroom';
+import { dirname, join } from 'node:path';
+import { openSkillLibrary, type SkillLibrary } from './skills';
+import { registerSkillRoutes } from './routes/skills';
 
 export function createApp(
   store: ReturnType<typeof openVersions>,
@@ -27,6 +30,7 @@ export function createApp(
     artifacts: ReturnType<typeof openArtifacts>;
   },
   hermes?: { token: string; workflowId: string },
+  skills?: SkillLibrary,
 ) {
   const app = new Hono();
   app.get('/api/health', (c) => c.json({ status: 'ok' }));
@@ -44,12 +48,17 @@ export function createApp(
   registerWorkflowRoutes(app, store);
   registerPreviewRoutes(app, store, history);
   registerRunRoutes(app, history);
+  registerSkillRoutes(app, skills);
   registerNewsroomRoutes(app);
   if (execution) registerRuntimeRoutes(app, store, execution.runtime, execution.artifacts);
   return app;
 }
 
 const databasePath = process.env.LOOP_DB_PATH ?? ':memory:';
+const skills = openSkillLibrary(
+  process.env.LOOP_SKILLS_DIR ??
+    (databasePath === ':memory:' ? join(process.cwd(), '.loop-harness-skills') : join(dirname(databasePath), 'skills')),
+);
 export const store = openVersions(databasePath);
 export const history = openRunHistory(databasePath);
 const token = loadAuthToken();
@@ -72,6 +81,7 @@ function configureRuntime() {
   const runtime = createRuntime(store, history, openScheduler(databasePath), artifacts, {
     collect,
     newsroom,
+    skills,
     providers:
       process.env.LOOP_EXEC_PROVIDER === 'codex' ? { codex: cliProvider('codex', true) } : {},
   });
@@ -85,4 +95,5 @@ export const app = createApp(
   process.env.LOOP_PLANNER === 'codex' ? cliProvider('codex', true) : undefined,
   execution,
   hermes,
+  skills,
 );

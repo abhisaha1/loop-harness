@@ -6,6 +6,7 @@ import { WorkflowCanvas } from './workspace/canvas';
 import { JobInspector } from './workspace/inspector';
 import { ActivityPanel } from './workspace/activity';
 import { CreateDialog } from './workspace/create-dialog';
+import { SkillsDialog } from './workspace/skills-dialog';
 import '@fontsource-variable/geist';
 import '@xyflow/react/dist/style.css';
 import './workspace.css';
@@ -23,6 +24,12 @@ function App() {
         <ActivityPanel {...state} />
       </main>
       <CreateDialog {...state} />
+      <SkillsDialog
+        open={state.skillsOpen}
+        close={() => state.setSkillsOpen(false)}
+        skills={state.skills}
+        refresh={state.refreshSkills}
+      />
     </div>
   );
 }

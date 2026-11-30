@@ -42,6 +42,7 @@ export async function step(
     signal: AbortSignal;
     action?: (node: ActionNode, cursor: Cursor) => Promise<ActionResult>;
     providers?: Partial<Record<'mock' | 'codex' | 'opencode', Provider>>;
+    resolveSkill?: (id: string) => Promise<string | undefined>;
   },
 ): Promise<Step> {
   const w = workflow.parse(graph);
@@ -59,11 +60,18 @@ export async function step(
     if (options.now < next.resumeAt) return { state: 'waiting', cursor: next };
     delete next.resumeAt;
   } else if (n.type === 'agent') {
+    let skill = '';
+    if (n.skill) {
+      const content = await options.resolveSkill?.(n.skill);
+      if (!content)
+        return { state: 'blocked', cursor: { ...cursor, summary: 'Selected skill is not installed' } };
+      skill = '\n\nInstalled skill instructions:\n' + content;
+    }
     const provider =
       options.providers?.[n.provider] ?? (n.provider === 'mock' ? mockProvider : undefined);
     if (!provider) return { state: 'blocked', cursor };
     const result = await provider.run(
-      (n.instructions + '\nPrior handoff:\n' + next.summary).slice(0, 12000),
+      (n.instructions + skill + '\nPrior handoff:\n' + next.summary).slice(0, 12000),
       options.signal,
     );
     next = {

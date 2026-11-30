@@ -11,6 +11,7 @@ Turn a goal into connected jobs, edit the workflow on a canvas, save versioned d
 | Capability | Status |
 | --- | --- |
 | Visual workflow canvas and job configuration | Agents, actions, conditions, and timers |
+| Skill library | Browse a public GitHub repository and install its `SKILL.md` files |
 | Workflow drafts and version history | Persisted in SQLite |
 | Mock preview execution | Available |
 | Run history and step events | Persisted across restarts |
@@ -69,6 +70,10 @@ pnpm build
 ## AI-assisted draft creation
 
 Set `LOOP_PLANNER=codex` for the backend and install and authenticate the Codex CLI in its runtime environment. In the New workflow dialog, enter a goal and generate an editable draft of up to four mock-agent jobs. Review and save the draft before previewing it. The planner is disabled by default; live Codex execution has not been validated. Docker requires additional CLI and credential configuration.
+
+## Skills
+
+Open **Skills** in the sidebar and enter a public GitHub repository URL to browse its `SKILL.md` files. Install a skill, select an **Agent** step, and choose it under **Installed skill**. The skill instructions are loaded into the agent prompt at run time. Installed skill files persist under `$LOOP_SKILLS_DIR` (by default, beside the workflow database). A skill provides instructions; it does not grant tools or permissions. The configured agent provider controls what the step can do. The initial installer imports only `SKILL.md`, not referenced support files or executable scripts.
 
 ## Try a workflow
 

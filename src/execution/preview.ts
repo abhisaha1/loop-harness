@@ -14,7 +14,11 @@ export async function executePreview(
   const signal = AbortSignal.timeout(15000);
   for (let i = 0; i < 64; i++) {
     const nodeId = cursor.nodeId;
-    const result = await step(active, version, cursor, { now: Date.now(), signal });
+    const result = await step(active, version, cursor, {
+      now: Date.now(),
+      signal,
+      resolveSkill: async (id) => `[Mock preview for installed skill ${id}]`,
+    });
     cursor = result.cursor;
     const event = { nodeId, state: result.state, summary: cursor.summary };
     events.push(event);

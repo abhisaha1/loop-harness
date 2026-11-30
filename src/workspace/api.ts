@@ -1,6 +1,45 @@
 import type { Workflow } from '../../packages/shared/index';
 
 export type SavedWorkflow = { version: string; graph: Workflow };
+export type SkillSummary = {
+  id: string;
+  name: string;
+  description: string;
+  source: string;
+  path: string;
+  revision: string;
+  installedAt: string;
+};
+export type SkillListing = Omit<SkillSummary, 'id' | 'installedAt' | 'revision'> & {
+  ref: string;
+  revision: string;
+};
+
+export async function listSkills(): Promise<SkillSummary[]> {
+  const response = await fetch('/api/skills');
+  if (!response.ok) throw Error('Unable to load installed skills');
+  return response.json();
+}
+export async function browseSkills(source: string): Promise<SkillListing[]> {
+  const response = await fetch('/api/skills/catalog?source=' + encodeURIComponent(source));
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw Error(body?.error || 'Unable to browse skills');
+  return body;
+}
+export async function installSkill(skill: SkillListing): Promise<SkillSummary> {
+  const response = await fetch('/api/skills', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(skill),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw Error(body?.error || 'Unable to install skill');
+  return body;
+}
+export async function removeSkill(id: string): Promise<void> {
+  const response = await fetch('/api/skills/' + encodeURIComponent(id), { method: 'DELETE' });
+  if (!response.ok) throw Error('Unable to remove skill');
+}
 
 export async function saveWorkflow(graph: Workflow): Promise<SavedWorkflow> {
   const response = await fetch('/api/workflows', {

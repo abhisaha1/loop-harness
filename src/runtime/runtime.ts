@@ -5,6 +5,7 @@ import type { openRunHistory } from '../run-history';
 import type { openVersions } from '../versions';
 import type { openScheduler } from '../scheduler';
 import type { Provider } from '../providers';
+import type { SkillLibrary } from '../skills';
 import type { createGoogleCollector } from '../connectors/google';
 import type { Newsroom } from '../connectors/newsroom';
 import { createActions } from './actions';
@@ -19,6 +20,7 @@ export function createRuntime(
     providers?: Partial<Record<'mock' | 'codex' | 'opencode', Provider>>;
     collect?: ReturnType<typeof createGoogleCollector>;
     newsroom?: Newsroom;
+    skills?: SkillLibrary;
   } = {},
 ) {
   const actions = createActions(artifacts, options.collect, options.newsroom);
@@ -67,6 +69,7 @@ export function createRuntime(
         queue,
         actions,
         options.providers ?? {},
+        async (id) => (await options.skills?.get(id))?.content,
       )
         .catch(() => {
           queue.transition(claim.id, claim.lease, 'blocked');
