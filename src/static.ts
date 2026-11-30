@@ -15,7 +15,12 @@ const types: Record<string, string> = {
 export function registerStatic(app: Hono, directory: string) {
   const root = resolve(directory);
   app.get('*', (c) => {
-    const requested = decodeURIComponent(new URL(c.req.url).pathname);
+    let requested: string;
+    try {
+      requested = decodeURIComponent(new URL(c.req.url).pathname);
+    } catch {
+      return c.notFound();
+    }
     if (requested.startsWith('/api/')) return c.notFound();
     const file = resolve(join(root, requested === '/' ? 'index.html' : requested.slice(1)));
     if (file !== root && !file.startsWith(root + sep)) return c.notFound();
