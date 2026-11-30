@@ -15,7 +15,9 @@ export function loadAuthToken(env: NodeJS.ProcessEnv = process.env) {
   const file = env.LOOP_AUTH_TOKEN_FILE;
   const token = file ? readFileSync(file, 'utf8').trim() : env.LOOP_AUTH_TOKEN?.trim();
   if (env.NODE_ENV === 'production' && (!token || token.length < 32)) {
-    throw new Error('Production requires a LOOP_AUTH_TOKEN or LOOP_AUTH_TOKEN_FILE of at least 32 characters');
+    throw new Error(
+      'Production requires a LOOP_AUTH_TOKEN or LOOP_AUTH_TOKEN_FILE of at least 32 characters',
+    );
   }
   return token;
 }
@@ -32,7 +34,11 @@ export function createSession(token: string, now = Date.now()) {
 
 export function verifySession(token: string, session: string, now = Date.now()) {
   const [expires, signature, extra] = session.split('.');
-  if (extra || !/^\d{10,}$/.test(expires ?? '') || !/^[a-f0-9]{64}$/.test(signature ?? '')) {
+  if (
+    extra ||
+    !/^\d{10,}$/.test(expires ?? '') ||
+    !/^[a-f0-9]{64}$/.test(signature ?? '')
+  ) {
     return false;
   }
   if (Number(expires) * 1000 <= now) return false;
@@ -55,7 +61,13 @@ export function authMiddleware(token: string | undefined): MiddlewareHandler {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) {
       const origin = c.req.header('origin');
       const host = c.req.header('host');
-      if (!origin || !host || new URL(origin).host !== host) {
+      let sameOrigin = false;
+      try {
+        sameOrigin = Boolean(origin && host && new URL(origin).host === host);
+      } catch {
+        // Reject malformed origins.
+      }
+      if (!sameOrigin) {
         return c.json({ error: 'Same-origin request required' }, 403);
       }
     }
