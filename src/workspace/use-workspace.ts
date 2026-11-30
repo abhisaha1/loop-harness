@@ -154,7 +154,6 @@ export function useWorkspace() {
     setSelected(id);
     setInspect(true);
   }
-
   return {
     nodes,
     setNodes,
