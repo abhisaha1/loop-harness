@@ -1,0 +1,2 @@
+# Manual execution prototype
+Manual runs store explicit bounded input or a successful same-workflow prior summary, invoke a provider and retain isolated history without cascading. Mock is default. Outstanding: validate job identity against stored workflow versions, integrate manual dispatch with a single scheduler worker (current direct claim prototype can interfere with other queued work), atomic run/ticket creation, crash recovery, HTTP/UI integration and real-provider verification. Do not enable production dispatch yet.
