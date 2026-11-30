@@ -82,13 +82,14 @@ export async function step(
       skillMetadata = content;
       skill = '\n\nInstalled skill instructions:\n' + content;
     }
-    const priorSteps = next.priorSteps ?? [];
-    const artifactIds = priorSteps.flatMap((item) => item.artifactIds).slice(-5);
+    const priorSteps = [...(next.priorSteps ?? [])].reverse();
+    const artifactIds = priorSteps.flatMap((item) => item.artifactIds).slice(0, 5);
     const outputs = options.readArtifacts?.(artifactIds) ?? [];
     const priorContext = priorSteps
-      .slice(-10)
+      .slice(0, 10)
       .map((item) => `${item.nodeId}: ${item.summary}`)
-      .join('\n');
+      .join('\n')
+      .slice(0, 4000);
     const outputContext = outputs
       .map((item) => `${item.name}: ${item.content}`)
       .join('\n')
@@ -124,7 +125,7 @@ export async function step(
           summary: 'Executor capabilities require the OpenCode tool-call provider.',
         },
       };
-    const prompt = composeAgentPrompt(n.instructions, skill, learned, context, next.summary);
+    const prompt = composeAgentPrompt(n.instructions, skill, learned, context);
     options.recordAgentInput?.(n.id, prompt);
     const result = await provider.run(prompt, options.signal, tools, {
       maxToolCalls: n.maxToolCalls,
@@ -185,7 +186,7 @@ export async function step(
     ...(next.priorSteps ?? []),
     {
       nodeId: n.id,
-      summary: next.summary.slice(0, 2000),
+      summary: next.summary,
       artifactIds: action?.artifacts ?? [],
     },
   ].slice(-20);

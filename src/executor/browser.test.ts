@@ -61,3 +61,21 @@ test('rejects shell and browser session management commands', async () => {
   ).rejects.toThrow('runs its pinned CLI');
   expect(run).not.toHaveBeenCalled();
 });
+
+test('forwards a CSS selector with a literal backslash as a single argv argument', async () => {
+  const run = vi.fn(async () => ({ stdout: 'article text', stderr: '' }));
+  const tool = browserTool({ cdpPort: '45609', workflowId: 'w', runId: 'r', run });
+  const selector = String.raw`#source\:article`;
+  await expect(
+    tool.execute({ argv: ['get', 'text', selector] }, new AbortController().signal),
+  ).resolves.toBe('article text');
+  expect(run.mock.calls).toHaveLength(1);
+  expect(run).toHaveBeenCalledWith(
+    'agent-browser',
+    ['--cdp', '45609', '--session', expect.any(String), '--pin-tab', 'get', 'text', selector],
+    expect.objectContaining({ cwd: '/tmp' }),
+  );
+  await expect(
+    tool.execute({ argv: ['snapshot', '--cdp=1'] }, new AbortController().signal),
+  ).rejects.toThrow('managed by Loop');
+});

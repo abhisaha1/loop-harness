@@ -39,26 +39,28 @@ export function browserTool(options: {
   return {
     name: 'Bash',
     description:
-      'Run one agent-browser command, optionally written as npx agent-browser. Loop uses its pinned CLI, not npx installation. This is not a shell: do not chain commands or use pipes, redirection, substitutions, or heredocs. Make separate calls for successive browser actions.',
+      'Run one command with the pinned agent-browser CLI. Prefer argv, e.g. ["get", "text", "@e3"], with each argument as a separate string. The legacy command string accepts an agent-browser prefix. Shell syntax and chaining are disabled.',
     parameters: {
       type: 'object',
-      properties: { command: { type: 'string', description: 'An agent-browser CLI command.' } },
-      required: ['command'],
+      properties: {
+        argv: {
+          type: 'array',
+          items: { type: 'string' },
+          minItems: 1,
+          maxItems: 80,
+          description:
+            'Arguments after agent-browser. Copy selectors literally; omit shell quoting.',
+        },
+        command: { type: 'string', description: 'Legacy agent-browser CLI command string.' },
+      },
+      oneOf: [{ required: ['argv'] }, { required: ['command'] }],
       additionalProperties: false,
     },
     onEvent: options.onEvent,
     async execute(input, signal) {
       if (!/^[0-9]{1,5}$/.test(options.cdpPort) || Number(options.cdpPort) > 65535)
         throw Error('Set LOOP_AGENT_BROWSER_CDP to the Hermes browser tunnel port.');
-      const command = (input as { command?: unknown })?.command;
-      if (typeof command !== 'string' || command.length > 2000)
-        throw Error('Provide one agent-browser command (maximum 2000 characters).');
-      const userArgs = tokenizeBrowserCommand(command);
-      if (userArgs[0] === 'npx' && userArgs[1] === 'agent-browser') userArgs.shift();
-      if (userArgs.shift() !== 'agent-browser')
-        throw Error(
-          'Use agent-browser <command> or npx agent-browser <command>. Loop runs its pinned CLI without installing packages.',
-        );
+      const userArgs = browserArguments(input);
       if (!userArgs.length || forbidden.has(userArgs[0]))
         throw Error('That agent-browser command is not allowed in a shared browser session.');
       if (
@@ -102,6 +104,29 @@ export function browserTool(options: {
   };
 }
 
+function browserArguments(input: unknown): string[] {
+  const { argv, command } = (input as { argv?: unknown; command?: unknown }) ?? {};
+  if (argv !== undefined) {
+    if (
+      command !== undefined ||
+      !Array.isArray(argv) ||
+      argv.length < 1 ||
+      argv.length > 80 ||
+      !argv.every((arg) => typeof arg === 'string' && !arg.includes('\0')) ||
+      argv.join(' ').length > 2000
+    )
+      throw Error('Pass argv alone as 1–80 string arguments (maximum 2000 characters).');
+    return argv;
+  }
+  if (typeof command !== 'string' || command.length > 2000 || command.includes('\0'))
+    throw Error('Provide one agent-browser command (maximum 2000 characters).');
+  const args = tokenizeBrowserCommand(command);
+  if (args[0] === 'npx' && args[1] === 'agent-browser') args.shift();
+  if (args.shift() !== 'agent-browser')
+    throw Error('Use argv or prefix the command with agent-browser. Loop runs its pinned CLI.');
+  return args;
+}
+
 export function tokenizeBrowserCommand(command: string): string[] {
   const args: string[] = [];
   let word = '';
@@ -112,7 +137,7 @@ export function tokenizeBrowserCommand(command: string): string[] {
         'Use one agent-browser command per call. Shell operators, pipes, redirection, and chaining are not supported.',
       );
     if (char === '\\')
-      throw Error('Escaped shell characters are not supported; pass plain command arguments.');
+      throw Error('Pass literal arguments in argv instead of using backslashes in command.');
     if (quote) {
       if (char === quote) quote = '';
       else word += char;

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { agentPromptLimit } from './agent-prompt';
 
 export type RunState = 'running' | 'waiting' | 'succeeded' | 'failed' | 'blocked' | 'cancelled';
 export type RunEvent = {
@@ -75,7 +76,7 @@ export function openRunHistory(path: string) {
     if (
       event.summary.length > 4000 ||
       event.artifacts.length > 20 ||
-      (event.input?.length ?? 0) > 12000
+      (event.input?.length ?? 0) > agentPromptLimit
     )
       throw Error('Run event exceeds limits');
     db.exec('BEGIN IMMEDIATE');
