@@ -39,7 +39,7 @@ export function browserTool(options: {
   return {
     name: 'Bash',
     description:
-      'Run one agent-browser command. This is not a shell: do not chain commands or use pipes, redirection, substitutions, or heredocs. Make separate calls for successive browser actions.',
+      'Run one agent-browser command, optionally written as npx agent-browser. Loop uses its pinned CLI, not npx installation. This is not a shell: do not chain commands or use pipes, redirection, substitutions, or heredocs. Make separate calls for successive browser actions.',
     parameters: {
       type: 'object',
       properties: { command: { type: 'string', description: 'An agent-browser CLI command.' } },
@@ -54,8 +54,11 @@ export function browserTool(options: {
       if (typeof command !== 'string' || command.length > 2000)
         throw Error('Provide one agent-browser command (maximum 2000 characters).');
       const userArgs = tokenizeBrowserCommand(command);
+      if (userArgs[0] === 'npx' && userArgs[1] === 'agent-browser') userArgs.shift();
       if (userArgs.shift() !== 'agent-browser')
-        throw Error('Only agent-browser commands are allowed by this capability.');
+        throw Error(
+          'Use agent-browser <command> or npx agent-browser <command>. Loop runs its pinned CLI without installing packages.',
+        );
       if (!userArgs.length || forbidden.has(userArgs[0]))
         throw Error('That agent-browser command is not allowed in a shared browser session.');
       if (

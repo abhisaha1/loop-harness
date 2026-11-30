@@ -32,6 +32,21 @@ test('pins an isolated session to the configured Hermes CDP endpoint', async () 
   );
 });
 
+test('accepts the skill-approved npx form but invokes only Loop’s pinned CLI', async () => {
+  const run = vi.fn(async () => ({ stdout: 'skill guide', stderr: '' }));
+  const tool = browserTool({ cdpPort: '45609', workflowId: 'w', runId: 'r', run });
+  const result = await tool.execute(
+    { command: 'npx agent-browser skills get core' },
+    new AbortController().signal,
+  );
+  expect(result).toBe('skill guide');
+  expect(run).toHaveBeenCalledWith(
+    'agent-browser',
+    expect.arrayContaining(['skills', 'get', 'core']),
+    expect.objectContaining({ cwd: '/tmp' }),
+  );
+});
+
 test('rejects shell and browser session management commands', async () => {
   const run = vi.fn(async () => ({ stdout: '', stderr: '' }));
   const tool = browserTool({ cdpPort: '45609', workflowId: 'w', runId: 'r', run });
@@ -41,5 +56,8 @@ test('rejects shell and browser session management commands', async () => {
   await expect(
     tool.execute({ command: 'agent-browser --cdp 1 snapshot' }, new AbortController().signal),
   ).rejects.toThrow('managed by Loop');
+  await expect(
+    tool.execute({ command: 'npx other-package' }, new AbortController().signal),
+  ).rejects.toThrow('runs its pinned CLI');
   expect(run).not.toHaveBeenCalled();
 });
