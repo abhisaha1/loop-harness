@@ -17,6 +17,7 @@ export function cliProvider(
   kind: 'codex' | 'opencode',
   enabled = false,
   model = 'opencode/big-pickle',
+  executable: string = kind,
 ): Provider {
   return {
     async run(prompt, signal) {
@@ -31,7 +32,7 @@ export function cliProvider(
           kind === 'codex'
             ? ['exec', '--sandbox', 'read-only', '-']
             : ['run', '--agent', 'loop', '--model', model, prompt];
-        const child = spawn(kind, args, {
+        const child = spawn(executable, args, {
           stdio: ['pipe', 'pipe', 'pipe'],
           signal,
           env: process.env,
@@ -62,6 +63,7 @@ export function cliProvider(
         child.on('close', (code) => {
           const failure =
             kind === 'opencode' ? openCodeFailure(err + '\n' + out, model) : undefined;
+          const detail = kind === 'opencode' ? safeErrorDetail(err) : '';
           finish({
             status: signal.aborted
               ? 'cancelled'
@@ -78,13 +80,33 @@ export function cliProvider(
                   kind.toUpperCase() +
                     ' CLI exited with code ' +
                     (code ?? 'unknown') +
-                    ' without a usable result. Check the selected model, key, and provider logs.'),
+                    (detail
+                      ? '. Provider error: ' + detail
+                      : '. No diagnostic was emitted; check model access, credentials, and provider connectivity.')),
           });
         });
         child.stdin.end(kind === 'codex' ? prompt : undefined);
       });
     },
   };
+}
+
+function safeErrorDetail(detail: string) {
+  return detail
+    .replace(/\u001b\[[0-9;]*m/g, '')
+    .split(/\r?\n/)
+    .map((line) =>
+      line
+        .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
+        .replace(/\b(?:sk|sess|key)[-_][A-Za-z0-9_-]{8,}\b/gi, '[redacted credential]')
+        .replace(/(api[_-]?key\s*[=:]\s*)\S+/gi, '$1[redacted]')
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted email]')
+        .trim(),
+    )
+    .filter(Boolean)
+    .slice(-2)
+    .join(' ')
+    .slice(-300);
 }
 
 function openCodeFailure(detail: string, model: string) {
