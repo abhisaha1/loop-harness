@@ -7,6 +7,7 @@ import { serializeJob } from './saved-graph';
 import type { Workflow } from '../../packages/shared/index';
 import type { useRunHistory } from './use-run-history';
 import { createId } from './create-id';
+import { workflowErrorMessage } from './workflow-errors';
 
 type Props = {
   goal: string;
@@ -73,7 +74,7 @@ export function createWorkflowActions(state: Props) {
       );
       if (preview) await previewDraft(graph.id, state);
     } catch (error) {
-      state.setMessage(error instanceof Error ? error.message : 'Request failed');
+      state.setMessage(workflowErrorMessage(error, state.nodes));
     } finally {
       state.setBusy(false);
     }

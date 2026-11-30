@@ -6,6 +6,7 @@ import { connectWorkflowSteps, insertWorkflowStep } from './graph-editing';
 
 type Props = {
   nodes: Job[];
+  edges: Edge[];
   selected: string;
   setNodes: Dispatch<SetStateAction<Job[]>>;
   setInstructions: Dispatch<SetStateAction<Record<string, string>>>;
@@ -27,11 +28,18 @@ export function useWorkflowGraph(props: Props) {
   function add(step: NewStep) {
     const job = newJob(step, props.nodes.length);
     const source = props.nodes.find((node) => node.id === props.selected);
-    props.setNodes((items) => [...items, job]);
-    if (source) {
-      const conditional = source.data.spec?.type === 'condition';
-      props.setEdges((items) => insertWorkflowStep(items, source.id, job.id, conditional));
+    const conditional = source?.data.spec?.type === 'condition';
+    const nextEdges = source
+      ? insertWorkflowStep(props.edges, source.id, job.id, conditional)
+      : props.edges;
+    if (conditional && nextEdges.length === props.edges.length) {
+      props.setMessage(
+        'This condition already has true and false branches. Select one of its branch steps before adding another.',
+      );
+      return;
     }
+    props.setNodes((items) => [...items, job]);
+    if (source) props.setEdges(nextEdges);
     props.setSelected(job.id);
     props.setInspect(true);
     props.setMessage(
