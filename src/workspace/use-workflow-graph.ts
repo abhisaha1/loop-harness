@@ -20,7 +20,7 @@ export function useWorkflowGraph(props: Props) {
     const conditional =
       props.nodes.find((node) => node.id === connection.source)?.data.spec?.type === 'condition';
     props.setEdges((items) =>
-      connectWorkflowSteps(items, connection.source, connection.target, conditional),
+      connectWorkflowSteps(items, connection.source, connection.target, conditional, connection),
     );
   }
 

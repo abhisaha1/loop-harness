@@ -57,7 +57,9 @@ export function useWorkspace() {
       g.edges.map((edge, i) => ({
         id: String(i),
         source: edge.from,
+        sourceHandle: 'source-right',
         target: edge.to,
+        targetHandle: 'target-left',
         label: edge.when === 'always' ? undefined : edge.when,
       })),
     );
