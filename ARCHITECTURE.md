@@ -1,15 +1,12 @@
-# Architecture
-## Components
-React/Vite + React Flow UI → Hono API/SSE → graph interpreter and durable scheduler → agent adapters (OpenCode, Codex, mock) → SQLite and filesystem. MCP exposes scoped harness tools. Use Zod, Drizzle, Graphology, Croner, Pino and Vitest where useful; verify exact licenses and ARM64 support before adopting.
-## Persistence
-SQLite WAL stores workflows, immutable graph versions, jobs, edges, runs, leases, events, learning records, artifact metadata and mutation proposals. Filesystem stores immutable artifacts by ID. SQLite is authoritative; Markdown notes are rendered/exported from records or stored as artifacts, not competing sources of truth. Use transactions, foreign keys and workflow-scoped queries.
+# MVP architecture
+React/Vite + React Flow single workspace → Hono API/SSE → SQLite-backed scheduler and sequential graph interpreter → Codex/OpenCode/mock adapters. SQLite WAL is authoritative; local filesystem stores artifacts. No external queue or database.
 ## Execution
-Each workflow owns schedule, objective, policy and graph. Pin version per iteration. Explicit loop boundary, conditional edges and defined joins. Manual job runs use explicit input or selected handoff and do not cascade by default. Scheduler uses durable leases, bounded concurrency and backoff. Recover expired leases; ambiguous external side effects require reconciliation rather than blind replay.
+Independent workflows; one global agent slot, round-robin eligible workflows, bounded job timeout and backoff. Explicit iteration boundary; sequential jobs with conditional continue/stop. Manual job runs do not cascade. Persist leases, run state and action intent/outcome. On ambiguous external side effects, block for reconciliation rather than replay. Parallel branches and joins deferred.
 ## Context
-Assemble objective, job instructions, selected upstream handoff, relevant learnings and artifact references. Default initial target 4K tokens; reserve space for tool results/output. Retrieve via SQLite FTS5 with scope and limits. Never inject entire history. Consolidate learning records periodically while preserving provenance. Fresh sessions per job; external agent adapters may not expose hard context caps, so report limitations and enforce available limits.
+Fresh session per job; initial 4K token target including objective, instructions, compact handoff and scoped FTS5 learning retrieval. Bound tool outputs, logs and artifacts; use references. Retain recent learning and cap retrieval; automated consolidation deferred. Report actual/estimated/unknown usage distinctly.
 ## Evolution
-Agents submit structured graph patches through MCP. Validate permissions, references, reachability, explicit loops, joins and budgets. Apply permitted patches atomically between iterations using expected version checks. Preserve rationale and diffs; rollback creates a new version. Sensitive actions and permission expansion require human approval; agents cannot weaken policy.
+Agent submits scoped graph patch. Validate references, reachability, policy and limits; create immutable candidate. Run candidate in isolated temporary state with mock or read-only tools, no external writes. Compare against baseline using fixed workflow metric and regression checks. Promote only if measurable improvement and no regression, at iteration boundary with expected version check. Otherwise reject and record rationale. Rollback creates new active version. Stop after configurable iteration cap or stagnation; default three consecutive non-improving iterations. Human confirmation for sensitive actions; no permission expansion by agents.
 ## Providers
-Adapter interface supports run, cancel, events and usage where available. OpenCode and Codex subscription are primary; OpenRouter free models optional. Mock adapter enables deterministic tests. No paid fallback by default. Pause on exhausted quota. Validate headless ARM64 and subscription auth in POC.
+Prove subscription auth and headless ARM64 early. Mock for deterministic tests; no paid fallback. Pause on quota exhaustion. Remote inference by default.
 ## UI
-Workflow list, node canvas, job inspector, live logs, handoffs, learnings, artifacts, version diffs and cost/usage. Show unknown usage as unknown, not zero.
+One workflow list/canvas with objective, metric, status, run/pause, job inspector, logs, handoffs and simple candidate/rollback controls. Rich dashboards deferred.
