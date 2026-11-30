@@ -22,9 +22,7 @@ use an SSH tunnel (`ssh -L 3000:127.0.0.1:3000 pi-host`) or a trusted
 authenticated reverse proxy with HTTPS. Do not publicly expose the port.
 
 The UI is static; **API requests require**
-`Authorization: Bearer <contents-of-secrets/loop_auth_token>`. The current
-UI does not provide a login flow yet, so API-backed UI operations require a
-trusted reverse proxy that injects the token, or an API client:
+`Authorization: Bearer <contents-of-secrets/loop_auth_token>`. The current UI does not provide a login flow. For browser access, use a trusted\nauthenticated reverse proxy that injects the bearer token; API clients can\ncall the backend directly:
 
 ```sh
 curl -H "Authorization: Bearer $(cat secrets/loop_auth_token)" http://127.0.0.1:3000/api/workflows
