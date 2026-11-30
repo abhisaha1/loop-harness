@@ -11,6 +11,9 @@ import { registerSessionRoutes } from './session';
 import { registerPlanRoutes } from './routes/plan';
 import { cliProvider, type Provider } from './providers';
 import { openCodeProvider } from './opencode-provider';
+import type { OpenCodeProvider } from './opencode-provider';
+import { openProviderSettings } from './provider-settings';
+import { registerProviderSettingsRoutes } from './routes/provider-settings';
 import { openArtifacts } from './artifacts';
 import { openScheduler } from './scheduler';
 import { registerRuntimeRoutes } from './routes/runtime';
@@ -37,6 +40,8 @@ export function createApp(
   },
   hermes?: { token: string; workflowId: string },
   skills?: SkillLibrary,
+  openCode?: OpenCodeProvider,
+  providerSettings?: ReturnType<typeof openProviderSettings>,
 ) {
   const app = new Hono();
   app.get('/api/health', (c) => c.json({ status: 'ok' }));
@@ -51,6 +56,7 @@ export function createApp(
     throw Error('Hermes requires a separate read-only token');
   app.use('/api/*', authMiddleware(token, hermes));
   registerPlanRoutes(app, planner);
+  if (openCode && providerSettings) registerProviderSettingsRoutes(app, openCode, providerSettings);
   registerWorkflowRoutes(app, store, execution?.runtime);
   registerPreviewRoutes(app, store, history);
   registerRunRoutes(app, history);
@@ -73,12 +79,12 @@ export const history = openRunHistory(databasePath);
 const token = loadAuthToken();
 const hermes = loadHermesReadAccess();
 const aiProvider = process.env.LOOP_AI_PROVIDER ?? '';
-const opencode = () =>
-  openCodeProvider({
-    apiKey: process.env.OPENCODE_API_KEY ?? '',
-    model: process.env.LOOP_OPENCODE_MODEL ?? 'kimi-k2.6',
-    baseUrl: process.env.LOOP_OPENCODE_BASE_URL,
-  });
+const providerSettings = openProviderSettings(databasePath);
+const opencode = openCodeProvider({
+  apiKey: process.env.OPENCODE_API_KEY ?? '',
+  model: providerSettings.getModel(),
+  baseUrl: process.env.LOOP_OPENCODE_BASE_URL,
+});
 const codex = (enabled: boolean) => cliProvider(enabled);
 function configureRuntime() {
   const root = process.env.LOOP_ARTIFACT_DIR;
@@ -105,7 +111,7 @@ function configureRuntime() {
     memory,
     providers:
       (process.env.LOOP_EXEC_PROVIDER ?? aiProvider) === 'opencode'
-        ? { opencode: opencode() }
+        ? { opencode }
         : (process.env.LOOP_EXEC_PROVIDER ?? aiProvider) === 'codex'
           ? { codex: codex(true) }
           : {},
@@ -118,11 +124,13 @@ export const app = createApp(
   history,
   token,
   (process.env.LOOP_PLANNER ?? aiProvider) === 'opencode'
-    ? opencode()
+    ? opencode
     : (process.env.LOOP_PLANNER ?? aiProvider) === 'codex'
       ? codex(true)
       : undefined,
   execution,
   hermes,
   skills,
+  opencode,
+  providerSettings,
 );

@@ -1,22 +1,41 @@
 import type { Provider, ProviderResult } from './providers';
+import { getOpenCodeModels } from './opencode-models';
 
 const endpoint = 'https://opencode.ai/inference/openai/v1/chat/completions';
+const modelListEndpoint = 'https://opencode.ai/inference/v1/models';
+
+export type OpenCodeProvider = Provider & {
+  getModel(): string;
+  setModel(model: string): void;
+  models(): Promise<Awaited<ReturnType<typeof getOpenCodeModels>>>;
+};
 
 export function openCodeProvider(options: {
   apiKey: string;
   model: string;
   baseUrl?: string;
   request?: typeof fetch;
-}): Provider {
+}): OpenCodeProvider {
   const request = options.request ?? fetch;
+  let model = options.model.trim();
   const baseUrl = (options.baseUrl ?? endpoint.replace('/chat/completions', '')).replace(
     /\/+$/,
     '',
   );
   return {
+    getModel: () => model,
+    setModel(next) {
+      model = validateModel(next);
+    },
+    models: () => getOpenCodeModels(options.apiKey, modelListEndpoint, request),
     async run(prompt, signal): Promise<ProviderResult> {
       if (!options.apiKey)
         return { status: 'blocked', summary: 'OpenCode API key is missing. Set OPENCODE_API_KEY.' };
+      if (!model)
+        return {
+          status: 'blocked',
+          summary: 'Choose an OpenCode model in AI Settings before running this step.',
+        };
       try {
         const response = await request(baseUrl + '/chat/completions', {
           method: 'POST',
@@ -25,13 +44,13 @@ export function openCodeProvider(options: {
             'content-type': 'application/json',
           },
           body: JSON.stringify({
-            model: options.model,
+            model,
             messages: [{ role: 'user', content: prompt }],
           }),
           signal,
         });
         const text = await response.text();
-        if (!response.ok) return httpFailure(response.status, text, options.model);
+        if (!response.ok) return httpFailure(response.status, text, model);
         const body = JSON.parse(text);
         const content = body?.choices?.[0]?.message?.content;
         const answer =
@@ -61,6 +80,13 @@ export function openCodeProvider(options: {
   };
 }
 
+export function validateModel(value: string) {
+  const model = value.trim();
+  if (!model || model.length > 160 || /[\u0000-\u001f]/.test(model))
+    throw new Error('Choose a valid model ID from the OpenCode model list.');
+  return model;
+}
+
 function httpFailure(status: number, body: string, model: string): ProviderResult {
   const detail = apiError(body);
   if (status === 401 || status === 403)
@@ -82,6 +108,14 @@ function httpFailure(status: number, body: string, model: string): ProviderResul
         'OpenCode usage or credit limit reached (HTTP ' +
         status +
         '). Check account balance and model limits.',
+    };
+  if (status === 410)
+    return {
+      status: 'blocked',
+      summary:
+        'OpenCode model is deprecated (HTTP 410): ' +
+        (detail || model) +
+        ' Choose an available model in AI Settings.',
     };
   if (status === 404)
     return {

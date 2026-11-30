@@ -18,12 +18,14 @@ export function registerPlanRoutes(app: Hono, planner?: Provider) {
         ? 429
         : reason.includes('authentication or model access failed')
           ? 401
-          : reason.includes('model or endpoint not found')
-            ? 400
-            : reason.includes('inference service returned') ||
-                reason.includes('inference request failed')
-              ? 502
-              : 422;
+          : reason.includes('model is deprecated')
+            ? 410
+            : reason.includes('model or endpoint not found')
+              ? 400
+              : reason.includes('inference service returned') ||
+                  reason.includes('inference request failed')
+                ? 502
+                : 422;
       return c.json(
         { error: reason || 'Planning failed or returned invalid workflow data' },
         status,

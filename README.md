@@ -73,13 +73,17 @@ The Docker deployment calls OpenCode's OpenAI-compatible inference API for
 draft planning and agent steps, using `kimi-k2.6` by default. Put
 `OPENCODE_API_KEY=...` in the host `.env` file; Compose passes only that key to
 the container. Keep `.env` private and out of version control. Override
-`LOOP_OPENCODE_MODEL` or `LOOP_OPENCODE_BASE_URL` when selecting another model
-or compatible endpoint.
+`LOOP_OPENCODE_BASE_URL` only when using another compatible endpoint. Choose
+and save models in **AI model settings**; the selection persists in SQLite and
+applies immediately without a container rebuild. Refresh the model catalog to
+see non-deprecated chat models available to the configured key. Catalog lookup
+does not run inference. Chat requests may spend credits; free chat models may
+not be available through this API unless the account has an OpenCode Go plan.
 Set `LOOP_AI_PROVIDER=codex` to use Codex for both planning and execution, or
-override `LOOP_PLANNER`, `LOOP_EXEC_PROVIDER`, `LOOP_OPENCODE_MODEL`, and
-`LOOP_OPENCODE_BASE_URL` in the Compose environment. The API provider makes no
-automatic model fallback. Agent instructions are sent as text-only chat
-requests; workflow actions remain explicit, separately configured steps.
+override `LOOP_PLANNER`, `LOOP_EXEC_PROVIDER`, and `LOOP_OPENCODE_BASE_URL` in
+the Compose environment. The API provider makes no automatic model fallback.
+Agent instructions are sent as text-only chat requests; workflow actions
+remain explicit, separately configured steps.
 Generate an editable draft in the New workflow dialog, review it, and save it
 before running.
 

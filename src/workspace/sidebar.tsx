@@ -2,12 +2,13 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import type { WorkspaceState } from './use-workspace';
 
-import { Workflow, Plus, Search, Layers, Circle, Sparkles } from 'lucide-react';
+import { Workflow, Plus, Search, Layers, Circle, Sparkles, Settings } from 'lucide-react';
 export function Sidebar({
   nav,
   setNav,
   setCreating,
   setSkillsOpen,
+  setProviderSettingsOpen,
   query,
   setQuery,
   name,
@@ -55,6 +56,16 @@ export function Sidebar({
           }}
         >
           <Sparkles size={14} /> Skills
+        </Button>
+        <Button
+          className="mt-1 w-full justify-start"
+          variant="ghost"
+          onClick={() => {
+            setProviderSettingsOpen(true);
+            setNav(false);
+          }}
+        >
+          <Settings size={14} /> AI model settings
         </Button>
         <div className="relative mt-3">
           <Search size={14} className="absolute left-2.5 top-2.5 text-muted" />
