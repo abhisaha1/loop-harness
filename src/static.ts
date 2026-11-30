@@ -28,7 +28,9 @@ export function registerStatic(app: Hono, directory: string) {
     try {
       const actual = statSync(file).isFile() ? file : join(root, 'index.html');
       const body = readFileSync(actual);
-      return c.body(body, 200, { 'content-type': types[extname(actual)] ?? 'application/octet-stream' });
+      return c.body(body, 200, {
+        'content-type': types[extname(actual)] ?? 'application/octet-stream',
+      });
     } catch {
       return c.notFound();
     }
