@@ -1,5 +1,5 @@
 import { serve } from '@hono/node-server';
-import { app } from './app';
+import { app, store } from './app';
 import { registerStatic } from './static';
 
 registerStatic(app, new URL('../dist/', import.meta.url).pathname);
@@ -11,7 +11,10 @@ const server = serve({
 });
 
 function shutdown() {
-  server.close(() => process.exit(0));
+  server.close(() => {
+    store.close();
+    process.exit(0);
+  });
 }
 process.once('SIGINT', shutdown);
 process.once('SIGTERM', shutdown);
