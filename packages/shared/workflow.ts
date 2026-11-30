@@ -1,0 +1,46 @@
+import { z } from 'zod';
+import { id, text } from './primitives';
+import { schedule } from './schedule';
+import { node, edge } from './nodes';
+export const workflow = z
+  .object({
+    id,
+    goal: text,
+    metric: z.object({ name: id, direction: z.enum(['maximize', 'minimize']) }),
+    status: z.enum(['draft', 'active', 'paused']),
+    schedule,
+    nodes: z.array(node).min(1).max(32),
+    edges: z.array(edge).max(64),
+    entry: id,
+  })
+  .superRefine((w, c) => {
+    const ids = new Set(w.nodes.map((n) => n.id));
+    const fail = (message: string) => c.addIssue({ code: 'custom', message });
+    if (ids.size !== w.nodes.length || !ids.has(w.entry)) fail('Invalid node identity or entry');
+    const seen = new Set<string>();
+    for (const e of w.edges) {
+      if (!ids.has(e.from) || !ids.has(e.to)) fail('Unknown edge reference');
+      const n = w.nodes.find((n) => n.id === e.from);
+      if (n?.type === 'condition' ? e.when === 'always' : e.when !== 'always')
+        fail('Invalid edge predicate');
+      const key = e.from + ':' + e.when;
+      if (seen.has(key)) fail('Parallel edges unsupported');
+      seen.add(key);
+    }
+    const reachable = new Set<string>();
+    const visit = (v: string) => {
+      if (reachable.has(v)) return;
+      reachable.add(v);
+      for (const e of w.edges) if (e.from === v) visit(e.to);
+    };
+    visit(w.entry);
+    if (w.nodes.some((n) => !reachable.has(n.id))) fail('Unreachable node');
+    if (
+      w.schedule.type !== 'manual' &&
+      w.schedule.type !== 'continuous' &&
+      w.nodes.some((n) => n.type === 'timer')
+    )
+      fail('Avoid duplicate scheduling cadence');
+  });
+
+export type Workflow = z.infer<typeof workflow>;
