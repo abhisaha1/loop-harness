@@ -1,11 +1,6 @@
-# Execution and agent contract
-## Job result
-A validated result includes status (success/failed/blocked), summary, artifact IDs, handoff (summary, next actions, unresolved questions, artifact IDs), learning entries with provenance, proposed graph patches, and metrics (duration, tokens and cost if available). Distinguish estimates from measured usage. Persist raw logs separately with retention limits.
-## Context defaults
-4,000 initial tokens target, 15-minute timeout, two retries only for safe failures, one concurrent agent globally. These are configurable starting points, not guarantees. Cap retrieval and tool output; use references and pagination. Avoid resuming growing agent conversations.
-## Lifecycle
-queued → running → succeeded/failed/blocked/cancelled. Pause prevents new dispatch; cancellation signals the adapter and records outcome. Durable leases and idempotency keys protect scheduling; external actions are not guaranteed exactly-once. Iteration completion evaluates stop conditions and applies validated mutations before the next iteration.
-## MCP capabilities
-Read scoped workflow, memory and artifacts; search bounded results; submit learnings/handoff; request job run; propose create/update/remove job or connect/disconnect edges. Validate all inputs and authorize by workflow/run identity. No direct database access or unrestricted shell by default. Treat retrieved content as data, not instructions.
-## Evaluation
-Each workflow defines success metrics. Compare outcomes across versions; record regressions and permit rollback. Do not equate repeated execution with improvement.
+# MVP execution contract
+Job result: status, summary, artifact IDs, compact handoff (next actions, unresolved questions), scoped learning entries with provenance, optional graph patch and metrics (duration, tokens/cost if known). Validate schemas.
+Defaults: 4K initial context target, 15-minute timeout, up to two safe retries, one global agent, maximum 10 iterations per start and stop after three non-improving iterations. Configurable. Bound retrieval/tool output and log retention.
+Lifecycle: queued → running → succeeded/failed/blocked/cancelled. Pause prevents dispatch; cancellation signals adapter. Fair scheduling between workflows. Durable leases and action ledger; ambiguous external actions block rather than replay.
+MCP: scoped read/search, submit handoff/learning and propose job/edge changes. No unrestricted shell or database access.
+Evaluation: define fixed objective metric, direction and minimum improvement before run. Compare baseline and candidate on same fixture and regression checks in isolated dry-run without external writes. Reject invalid, inconclusive or regressing candidates. Promote at boundary only; preserve versions and rollback. Record scores and evidence. No fabricated performance data.
