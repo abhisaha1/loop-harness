@@ -1,0 +1,37 @@
+services:
+  harness:
+    build:
+      context: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:${LOOP_PORT:-3000}:3000"
+    environment:
+      LOOP_HOST: 0.0.0.0
+      LOOP_PORT: 3000
+      LOOP_DB_PATH: /data/loop.sqlite
+      LOOP_ARTIFACT_DIR: /data/artifacts
+      LOOP_AUTH_TOKEN_FILE: /run/secrets/loop_auth_token
+    secrets:
+      - loop_auth_token
+    volumes:
+      - harness-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+secrets:
+  loop_auth_token:
+    file: ./secrets/loop_auth_token
+
+volumes:
+  harness-data:
