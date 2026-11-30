@@ -11,8 +11,10 @@ RUN pnpm build
 FROM node:24-bookworm-slim
 ENV NODE_ENV=production LOOP_HOST=0.0.0.0 LOOP_PORT=3000 LOOP_DB_PATH=/data/loop.sqlite LOOP_ARTIFACT_DIR=/data/artifacts
 WORKDIR /app
+ARG AGENT_BROWSER_VERSION=0.45.0
 RUN apt-get update && apt-get install -y --no-install-recommends gosu \
   && rm -rf /var/lib/apt/lists/* \
+  && npm install --global agent-browser@${AGENT_BROWSER_VERSION} \
   && groupadd --system loop \
   && useradd --system --gid loop --home /app loop \
   && mkdir /data \

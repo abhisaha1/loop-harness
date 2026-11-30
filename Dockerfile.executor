@@ -1,0 +1,9 @@
+FROM node:24-bookworm-slim
+ENV NODE_ENV=production LOOP_EXECUTOR_PORT=3199
+RUN apt-get update && apt-get install -y --no-install-recommends bash python3 python3-venv python3-pip git curl wget \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY src/executor-worker/*.mjs ./
+COPY --chmod=755 executor-entrypoint.sh /usr/local/bin/executor-entrypoint.sh
+EXPOSE 3199
+ENTRYPOINT ["/usr/local/bin/executor-entrypoint.sh"]

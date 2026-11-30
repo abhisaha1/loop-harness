@@ -1,5 +1,6 @@
-import type { Provider, ProviderResult } from './providers';
+import type { Provider, ProviderResult, ProviderTool } from './providers';
 import { getOpenCodeModels } from './opencode-models';
+import { chatWithTools } from './opencode-chat';
 
 const endpoint = 'https://opencode.ai/inference/openai/v1/chat/completions';
 const modelListEndpoint = 'https://opencode.ai/inference/v1/models';
@@ -28,7 +29,7 @@ export function openCodeProvider(options: {
       model = validateModel(next);
     },
     models: () => getOpenCodeModels(options.apiKey, modelListEndpoint, request),
-    async run(prompt, signal): Promise<ProviderResult> {
+    async run(prompt, signal, tools: ProviderTool[] = []): Promise<ProviderResult> {
       if (!options.apiKey)
         return { status: 'blocked', summary: 'OpenCode API key is missing. Set OPENCODE_API_KEY.' };
       if (!model)
@@ -37,34 +38,16 @@ export function openCodeProvider(options: {
           summary: 'Choose an OpenCode model in AI Settings before running this step.',
         };
       try {
-        const response = await request(baseUrl + '/chat/completions', {
-          method: 'POST',
-          headers: {
-            authorization: 'Bearer ' + options.apiKey,
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({
-            model,
-            messages: [{ role: 'user', content: prompt }],
-          }),
+        return await chatWithTools({
+          request,
+          url: baseUrl + '/chat/completions',
+          apiKey: options.apiKey,
+          model,
+          prompt,
           signal,
+          tools,
+          failure: httpFailure,
         });
-        const text = await response.text();
-        if (!response.ok) return httpFailure(response.status, text, model);
-        const body = JSON.parse(text);
-        const content = body?.choices?.[0]?.message?.content;
-        const answer =
-          typeof content === 'string'
-            ? content
-            : Array.isArray(content)
-              ? content.map((part) => (typeof part?.text === 'string' ? part.text : '')).join('')
-              : '';
-        return answer.trim()
-          ? { status: 'success', summary: answer.slice(0, 4000) }
-          : {
-              status: 'failed',
-              summary: 'OpenCode returned no text in the first response choice.',
-            };
       } catch (error) {
         if (signal.aborted)
           return {

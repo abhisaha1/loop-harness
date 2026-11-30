@@ -2,7 +2,7 @@ import { workflow, type Workflow } from '../packages/shared/index';
 import type { z } from 'zod';
 import { node } from '../packages/shared/nodes';
 import type { LoopState } from './loop';
-import { mockProvider, type Provider } from './providers';
+import { mockProvider, type Provider, type ProviderTool } from './providers';
 export type Cursor = {
   version: string;
   nodeId: string;
@@ -16,6 +16,7 @@ export type Cursor = {
   loop?: LoopState;
 };
 export type ActionNode = Extract<z.infer<typeof node>, { type: 'action' }>;
+export type AgentNode = Extract<z.infer<typeof node>, { type: 'agent' }>;
 export type ActionResult = {
   summary: string;
   status?: 'failed' | 'blocked' | 'cancelled';
@@ -47,6 +48,7 @@ export async function step(
     searchLearnings?: (query: string) => string[];
     readArtifacts?: (ids: string[]) => { name: string; content: string }[];
     saveAgentOutput?: (name: string, content: string) => string;
+    toolsForAgent?: (node: AgentNode, cursor: Cursor) => ProviderTool[];
   },
 ): Promise<Step> {
   const w = workflow.parse(graph);
@@ -98,6 +100,15 @@ export async function step(
     const provider =
       options.providers?.[n.provider] ?? (n.provider === 'mock' ? mockProvider : undefined);
     if (!provider) return { state: 'blocked', cursor };
+    const tools = options.toolsForAgent?.(n, next) ?? [];
+    if (tools.length && n.provider !== 'opencode')
+      return {
+        state: 'blocked',
+        cursor: {
+          ...cursor,
+          summary: 'Executor capabilities require the OpenCode tool-call provider.',
+        },
+      };
     const result = await provider.run(
       (
         n.instructions +
@@ -108,6 +119,7 @@ export async function step(
         next.summary
       ).slice(0, 12000),
       options.signal,
+      tools,
     );
     next = {
       ...next,

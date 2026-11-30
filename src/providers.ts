@@ -4,8 +4,16 @@ export type ProviderResult = {
   status: 'success' | 'failed' | 'cancelled' | 'blocked';
   summary: string;
 };
+export type ProviderTool = {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+  execute(input: unknown, signal: AbortSignal): Promise<string>;
+  onEvent?: (summary: string, result?: string) => void;
+  eventResult?: boolean;
+};
 export interface Provider {
-  run(prompt: string, signal: AbortSignal): Promise<ProviderResult>;
+  run(prompt: string, signal: AbortSignal, tools?: ProviderTool[]): Promise<ProviderResult>;
 }
 
 export const mockProvider: Provider = {

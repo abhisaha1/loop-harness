@@ -8,6 +8,7 @@ import type { Provider } from '../providers';
 import type { openHandoffs } from '../handoffs';
 import type { openMemory } from '../memory';
 import type { openArtifacts } from '../artifacts';
+import type { CapabilityRegistry } from '../executor/registry';
 
 type Providers = Partial<Record<'mock' | 'codex' | 'opencode', Provider>>;
 type Claim = NonNullable<ReturnType<ReturnType<typeof openScheduler>['claim']>>;
@@ -25,6 +26,7 @@ export async function executeClaim(
   handoffs?: ReturnType<typeof openHandoffs>,
   memory?: ReturnType<typeof openMemory>,
   artifacts?: ReturnType<typeof openArtifacts>,
+  capabilities?: CapabilityRegistry,
 ) {
   let cursor = storedCursor ?? start(graph, version);
   let loop: LoopState = cursor.loop ?? initialLoop();
@@ -62,6 +64,25 @@ export async function executeClaim(
               },
             ];
           }),
+        toolsForAgent: (node) =>
+          capabilities?.createTools(node.capabilities ?? [], {
+            workflowId: graph.id,
+            runId: claim.id,
+            secrets: node.secrets ?? [],
+            onEvent: (summary) =>
+              history.record(
+                claim.id,
+                {
+                  nodeId,
+                  occurredAt: Date.now(),
+                  state: 'tool',
+                  summary: summary.slice(0, 1000),
+                  artifacts: [],
+                },
+                'running',
+                nodeId,
+              ),
+          }) ?? [],
         saveAgentOutput: (name, content) => {
           if (!artifacts) throw new Error('Artifact storage unavailable');
           const json = name.toLowerCase().endsWith('.json');

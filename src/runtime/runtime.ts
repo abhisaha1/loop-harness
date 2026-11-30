@@ -12,6 +12,7 @@ import type { createGoogleCollector } from '../connectors/google';
 import type { Newsroom } from '../connectors/newsroom';
 import { createActions } from './actions';
 import { executeClaim } from './run';
+import type { CapabilityRegistry } from '../executor/registry';
 
 export function createRuntime(
   versions: ReturnType<typeof openVersions>,
@@ -25,6 +26,8 @@ export function createRuntime(
     skills?: SkillLibrary;
     handoffs?: ReturnType<typeof openHandoffs>;
     memory?: ReturnType<typeof openMemory>;
+    capabilities?: CapabilityRegistry;
+    secretNames?: string[];
   } = {},
 ) {
   const actions = createActions(artifacts, options.collect, options.newsroom);
@@ -77,6 +80,7 @@ export function createRuntime(
         options.handoffs,
         options.memory,
         artifacts,
+        options.capabilities,
       )
         .catch(() => {
           queue.transition(claim.id, claim.lease, 'blocked');
@@ -96,6 +100,22 @@ export function createRuntime(
     for (const node of graph.nodes) {
       if (node.type === 'agent' && node.provider !== 'mock' && !options.providers?.[node.provider])
         throw Error('Provider unavailable for step ' + node.id);
+      if (node.type === 'agent' && node.capabilities?.length) {
+        if (node.provider !== 'opencode')
+          throw Error(
+            'Executor capabilities require the OpenCode tool-call provider for step ' + node.id,
+          );
+        if (!options.capabilities)
+          throw Error('Executor capabilities are unavailable for step ' + node.id);
+        options.capabilities.validate(node.capabilities);
+      }
+      if (node.type === 'agent') {
+        const secrets = node.secrets ?? [];
+        if (secrets.some((name) => !options.secretNames?.includes(name)))
+          throw Error('A selected executor secret is not configured for step ' + node.id);
+        if (secrets.length && !node.capabilities?.includes('scripts'))
+          throw Error('Secrets can only be granted to a scripts capability on step ' + node.id);
+      }
       if (node.type !== 'action') continue;
       if (!actions.capabilities[node.action])
         throw Error('Connector unavailable for step ' + node.id);

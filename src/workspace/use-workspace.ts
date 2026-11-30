@@ -1,13 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNodesState, useEdgesState } from '@xyflow/react';
 import type { Workflow } from '../../packages/shared/index';
 import { initialNodes, initialEdges } from './initial-graph';
-import { listSkills, type SavedWorkflow, type SkillSummary } from './api';
+import type { SavedWorkflow } from './api';
 import { savedGraphToNodes } from './saved-graph';
 import { useRunHistory } from './use-run-history';
 import { createWorkflowActions } from './use-workflow-actions';
 import { useWorkflowNavigation } from './use-workflow-navigation';
 import { useWorkflowGraph } from './use-workflow-graph';
+import { useWorkspaceResources } from './use-workspace-resources';
 export function useWorkspace() {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const history = useRunHistory();
@@ -36,16 +37,10 @@ export function useWorkspace() {
     [inspect, setInspect] = useState(false);
   const [saved, setSaved] = useState<SavedWorkflow[]>([]),
     [selectedWorkflow, setSelectedWorkflow] = useState<SavedWorkflow>(),
-    [skills, setSkills] = useState<SkillSummary[]>([]),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
     [events, setEvents] = useState<{ nodeId: string; state: string; summary: string }[]>([]);
-  async function refreshSkills() {
-    setSkills(await listSkills());
-  }
-  useEffect(() => {
-    void refreshSkills().catch(() => setMessage('Skill library unavailable'));
-  }, []);
+  const resources = useWorkspaceResources(setMessage);
   function load(item: SavedWorkflow, navigate = true) {
     const g = item.graph;
     setSelectedWorkflow(item.version ? item : undefined);
@@ -174,8 +169,7 @@ export function useWorkspace() {
     saved,
     version: selectedWorkflow?.version ?? '',
     selectedWorkflow,
-    skills,
-    refreshSkills,
+    ...resources,
     setSaved,
     busy,
     message,

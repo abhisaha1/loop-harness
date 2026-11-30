@@ -8,6 +8,14 @@ export const node = z.discriminatedUnion('type', [
     provider: z.enum(['mock', 'codex', 'opencode']),
     skill: id.optional(),
     artifactName: z.string().min(1).max(255).optional(),
+    capabilities: z
+      .array(z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/))
+      .max(16)
+      .optional(),
+    secrets: z
+      .array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/))
+      .max(16)
+      .optional(),
   }),
   z.object({ id, type: z.literal('timer'), seconds: z.number().int().positive() }),
   z.object({
