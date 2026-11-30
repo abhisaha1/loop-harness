@@ -13,7 +13,6 @@ services:
       LOOP_ARTIFACT_DIR: /data/artifacts
       LOOP_AUTH_TOKEN_FILE: /run/secrets/loop_auth_token
       LOOP_AI_PROVIDER: ${LOOP_AI_PROVIDER:-opencode}
-      LOOP_OPENCODE_MODEL: ${LOOP_OPENCODE_MODEL:-kimi-k2.6}
       LOOP_OPENCODE_BASE_URL: ${LOOP_OPENCODE_BASE_URL:-https://opencode.ai/inference/openai/v1}
       OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
     secrets:

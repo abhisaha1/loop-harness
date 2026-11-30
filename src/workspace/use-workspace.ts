@@ -27,6 +27,7 @@ export function useWorkspace() {
     [inspectorTab, setInspectorTab] = useState('Configuration');
   const [creating, setCreating] = useState(false),
     [skillsOpen, setSkillsOpen] = useState(false),
+    [providerSettingsOpen, setProviderSettingsOpen] = useState(false),
     [draft, setDraft] = useState(''),
     [name, setName] = useState('AI reading inbox'),
     [schedule, setSchedule] = useState<Workflow['schedule']>({ type: 'manual' }),
@@ -156,6 +157,8 @@ export function useWorkspace() {
     setCreating,
     skillsOpen,
     setSkillsOpen,
+    providerSettingsOpen,
+    setProviderSettingsOpen,
     draft,
     setDraft,
     name,
