@@ -1,0 +1,2 @@
+# Candidate evaluation
+Validates proposals against the pinned base version and preserves original goal and metric. Baseline and candidate are evaluated as drafts on the same fixture. Strict metric improvement and passing checks are required. The result is a recommendation, not automatic promotion. Trusted evaluator isolation, external-write prevention, durable candidate history and atomic promotion remain pending. Tests use deterministic mock scores, not real agent quality measurements.
