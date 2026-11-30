@@ -11,8 +11,10 @@ test('production refuses deployment without a strong token', () => {
 test('API auth rejects missing and invalid credentials', async () => {
   const app = new Hono();
   app.use('/api/*', authMiddleware('correct-token'));
-  app.get('/api/health', (c) => c.json({ status: 'ok' }));
-  expect((await app.request('/api/health')).status).toBe(401);
-  expect((await app.request('/api/health', { headers: { authorization: 'Bearer invalid' } })).status).toBe(401);
-  expect((await app.request('/api/health', { headers: { authorization: 'Bearer correct-token' } })).status).toBe(200);
+  app.get('/api/workflows', (c) => c.json([]));
+  expect((await app.request('/api/workflows')).status).toBe(401);
+  expect((await app.request('/api/workflows', { headers: { authorization: 'Bearer invalid' } })).status).toBe(401);
+  expect((await app.request('/api/workflows', { headers: { authorization: 'Bearer correct-token' } })).status).toBe(200);
+  expect((await app.request('/api/workflows', { headers: { cookie: 'loop_session=correct-token' } })).status).toBe(200);
+  expect((await app.request('/api/workflows', { method: 'POST', headers: { cookie: 'loop_session=correct-token' } })).status).toBe(403);
 });
