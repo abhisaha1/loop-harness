@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { newSteps, type NewStep } from './saved-graph';
 import { ReactFlow, Background, Controls, MarkerType } from '@xyflow/react';
+import { EvolutionPanel } from './evolution-panel';
 import { nodeTypes } from './job-card';
 export function WorkflowCanvas({
   nodes,
@@ -17,6 +18,8 @@ export function WorkflowCanvas({
   add,
   currentRun,
   runEvents,
+  selectedWorkflow,
+  version,
 }: WorkspaceState) {
   const [stepMenuOpen, setStepMenuOpen] = useState(false);
   const focusedFailure = useRef('');
@@ -111,6 +114,7 @@ export function WorkflowCanvas({
             <Controls showInteractive={false} />
           </ReactFlow>
         </div>
+        {selectedWorkflow && <EvolutionPanel key={selectedWorkflow.graph.id} workflowId={selectedWorkflow.graph.id} version={version} />}
       </section>
     </>
   );
