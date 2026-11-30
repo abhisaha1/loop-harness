@@ -10,3 +10,6 @@ Agent submits scoped graph patch. Validate references, reachability, policy and 
 Prove subscription auth and headless ARM64 early. Mock for deterministic tests; no paid fallback. Pause on quota exhaustion. Remote inference by default.
 ## UI
 One workflow list/canvas with objective, metric, status, run/pause, job inspector, logs, handoffs and simple candidate/rollback controls. Rich dashboards deferred.
+
+## AI creation and durable timers
+Reuse provider adapter for goal-to-structured-JSON planning; validate with shared schema and persist editable draft without dispatch. Preserve original goal. User explicitly activates. Typed nodes: agent, timer, condition (validated predicate), allowlisted deterministic action. Persist next_run_at and resume_at in SQLite; waiting releases agent slot. Manual, continuous, interval, daily timezone-aware and cron schedules; prevent overlap, coalesce missed occurrences after downtime. Do not duplicate cadence with both schedule and loop delay.
