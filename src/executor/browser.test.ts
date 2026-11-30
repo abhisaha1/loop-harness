@@ -9,7 +9,7 @@ test('parses quoted agent-browser arguments without invoking a shell', () => {
   ]);
   expect(() =>
     tokenizeBrowserCommand('agent-browser open https://example.com; touch /tmp/pwned'),
-  ).toThrow('Shell operators are not allowed');
+  ).toThrow('Use one agent-browser command per call');
 });
 
 test('pins an isolated session to the configured Hermes CDP endpoint', async () => {

@@ -80,8 +80,8 @@ export function SkillsDialog({
               Skill library
             </h2>
             <p className="mt-1 text-sm text-muted">
-              Browse public GitHub repositories for SKILL.md files, then install skills for Agent
-              steps.
+              Browse public GitHub repositories for SKILL.md files. Add ?ref=branch-name to browse a
+              branch instead of the default branch, then install skills for Agent steps.
             </p>
           </div>
           <Button variant="ghost" onClick={close}>
@@ -91,7 +91,7 @@ export function SkillsDialog({
         <div className="my-4 flex gap-2">
           <Input
             aria-label="GitHub repository URL"
-            placeholder="https://github.com/owner/repo"
+            placeholder="https://github.com/owner/repo?ref=branch-name"
             value={source}
             onChange={(event) => setSource(event.target.value)}
           />

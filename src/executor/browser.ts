@@ -38,7 +38,8 @@ export function browserTool(options: {
 }): ProviderTool {
   return {
     name: 'Bash',
-    description: 'Run agent-browser commands only. Do not use any other command.',
+    description:
+      'Run one agent-browser command. This is not a shell: do not chain commands or use pipes, redirection, substitutions, or heredocs. Make separate calls for successive browser actions.',
     parameters: {
       type: 'object',
       properties: { command: { type: 'string', description: 'An agent-browser CLI command.' } },
@@ -103,8 +104,12 @@ export function tokenizeBrowserCommand(command: string): string[] {
   let word = '';
   let quote = '';
   for (const char of command.trim()) {
-    if (!quote && /[;&|<>`$\n\r]/.test(char)) throw Error('Shell operators are not allowed.');
-    if (char === '\\') throw Error('Escaped shell characters are not allowed.');
+    if (!quote && /[;&|<>`$\n\r]/.test(char))
+      throw Error(
+        'Use one agent-browser command per call. Shell operators, pipes, redirection, and chaining are not supported.',
+      );
+    if (char === '\\')
+      throw Error('Escaped shell characters are not supported; pass plain command arguments.');
     if (quote) {
       if (char === quote) quote = '';
       else word += char;

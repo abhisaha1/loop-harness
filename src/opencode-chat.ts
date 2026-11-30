@@ -81,7 +81,8 @@ export async function chatWithTools(options: {
       Array.isArray(message.tool_calls) ? message : { role: 'assistant', tool_calls: toolCalls },
     );
     for (const call of toolCalls) {
-      if (++calls > 8) return { status: 'failed', summary: 'Agent reached the 8-tool-call limit.' };
+      if (++calls > 16)
+        return { status: 'failed', summary: 'Agent reached the 16-tool-call limit.' };
       const name = call.function?.name;
       const tool = typeof name === 'string' ? toolMap.get(name) : undefined;
       const id = typeof call.id === 'string' ? call.id : '';

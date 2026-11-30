@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { node } from '../packages/shared/nodes';
 import type { LoopState } from './loop';
 import { mockProvider, type Provider, type ProviderTool } from './providers';
+import { skillToolBlocker } from './skill-tools';
 export type Cursor = {
   version: string;
   nodeId: string;
@@ -67,6 +68,7 @@ export async function step(
     delete next.resumeAt;
   } else if (n.type === 'agent') {
     let skill = '';
+    let skillMetadata = '';
     if (n.skill) {
       const content = await options.resolveSkill?.(n.skill);
       if (!content)
@@ -74,6 +76,7 @@ export async function step(
           state: 'blocked',
           cursor: { ...cursor, summary: 'Selected skill is not installed' },
         };
+      skillMetadata = content;
       skill = '\n\nInstalled skill instructions:\n' + content;
     }
     const priorSteps = next.priorSteps ?? [];
@@ -101,6 +104,15 @@ export async function step(
       options.providers?.[n.provider] ?? (n.provider === 'mock' ? mockProvider : undefined);
     if (!provider) return { state: 'blocked', cursor };
     const tools = options.toolsForAgent?.(n, next) ?? [];
+    const skillBlocker = skillToolBlocker(
+      skillMetadata,
+      tools.map((tool) => tool.name),
+    );
+    if (skillBlocker)
+      return {
+        state: 'blocked',
+        cursor: { ...cursor, summary: skillBlocker },
+      };
     if (tools.length && n.provider !== 'opencode')
       return {
         state: 'blocked',

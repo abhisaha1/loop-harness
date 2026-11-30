@@ -34,13 +34,19 @@ function repository(value: string) {
     throw Error('Enter a public GitHub repository URL');
   }
   const parts = url.pathname.split('/').filter(Boolean);
-  if (url.protocol !== 'https:' || url.hostname !== 'github.com' || parts.length !== 2)
+  if (url.protocol !== 'https:' || url.hostname !== 'github.com' || parts.length !== 2 || url.hash)
     throw Error('Use a public GitHub repository URL such as https://github.com/owner/repo');
   const owner = parts[0];
   const repo = parts[1].replace(/\.git$/, '');
   if (!/^[A-Za-z0-9_.-]{1,100}$/.test(owner) || !/^[A-Za-z0-9_.-]{1,100}$/.test(repo))
     throw Error('Invalid GitHub repository URL');
-  return { owner, repo };
+  const query = [...url.searchParams.keys()];
+  const ref = url.searchParams.get('ref')?.trim();
+  if (query.some((key) => key !== 'ref') || url.searchParams.getAll('ref').length > 1)
+    throw Error('Only the optional ref query parameter is supported');
+  if (ref && (ref.length > 200 || /[\u0000-\u0020]/.test(ref)))
+    throw Error('Invalid Git reference');
+  return { owner, repo, ref: ref || undefined };
 }
 
 async function githubJson(url: string): Promise<GithubResponse> {
@@ -66,10 +72,10 @@ function metadata(content: string, path: string) {
 
 export function openSkillLibrary(directory: string) {
   async function browse(source: string): Promise<SkillListing[]> {
-    const { owner, repo } = repository(source);
+    const { owner, repo, ref: requestedRef } = repository(source);
     const root = await githubJson(`https://api.github.com/repos/${owner}/${repo}`);
     if (root.private) throw Error('Only public GitHub repositories are supported');
-    const ref = String(root.default_branch ?? 'main');
+    const ref = requestedRef ?? String(root.default_branch ?? 'main');
     const tree = await githubJson(
       `https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`,
     );

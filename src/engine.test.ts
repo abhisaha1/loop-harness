@@ -33,4 +33,19 @@ describe('engine', () => {
       step(graph, 'v2', start(graph, 'v1'), { now: 0, signal: new AbortController().signal }),
     ).rejects.toThrow('Pinned version');
   });
+  it('blocks a skill whose declared tools are not granted to the agent step', async () => {
+    const graphWithSkill = workflow.parse({
+      ...graph,
+      nodes: graph.nodes.map((item) =>
+        item.id === 'a' ? { ...item, skill: 'browser-skill' } : item,
+      ),
+    });
+    const result = await step(graphWithSkill, 'v1', start(graphWithSkill, 'v1'), {
+      now: 0,
+      signal: new AbortController().signal,
+      resolveSkill: async () => '---\nallowed-tools: Bash(agent-browser:*)\n---\nUse browser',
+    });
+    expect(result.state).toBe('blocked');
+    expect(result.cursor.summary).toContain('requires tool(s): Bash');
+  });
 });
