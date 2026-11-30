@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNodesState, useEdgesState, addEdge, type Connection } from '@xyflow/react';
 import { workflow } from '../../packages/shared/index';
 import { initialNodes, initialEdges } from './initial-graph';
-import { saveWorkflow, type SavedWorkflow } from './api';
+import { generateWorkflow, saveWorkflow, type SavedWorkflow } from './api';
 export function useWorkspace() {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
@@ -107,6 +107,19 @@ export function useWorkspace() {
       setBusy(false);
     }
   }
+  async function generate() {
+    setBusy(true);
+    setMessage('');
+    try {
+      load({ version: '', graph: await generateWorkflow(draft) });
+      setCreating(false);
+      setMessage('AI draft generated; review and save it.');
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Planning failed');
+    } finally {
+      setBusy(false);
+    }
+  }
   const active = nodes.find((n) => n.id === selected);
   function connect(c: Connection) {
     setEdges((e) => addEdge(c, e));
@@ -174,6 +187,7 @@ export function useWorkspace() {
     active,
     connect,
     empty,
+    generate,
     add,
   };
 }
