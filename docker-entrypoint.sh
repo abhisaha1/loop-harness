@@ -1,8 +1,6 @@
 #!/bin/sh
 set -eu
 
-gosu loop install -d -m 0700 /data/home /data/home/.local/share
-
 if [ -n "${LOOP_AUTH_TOKEN_FILE:-}" ]; then
   # Compose file secrets retain host ownership and 0600 permissions.
   # Keep the runtime copy root-owned and readable only by the app group.

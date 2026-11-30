@@ -15,8 +15,8 @@ services:
       LOOP_AI_PROVIDER: ${LOOP_AI_PROVIDER:-opencode}
       LOOP_OPENCODE_MODEL: ${LOOP_OPENCODE_MODEL:-opencode/big-pickle}
       OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
-      HOME: /data/home
-      XDG_DATA_HOME: /data/home/.local/share
+      HOME: /tmp
+      XDG_DATA_HOME: /tmp
       XDG_CONFIG_HOME: /app/opencode-config
     secrets:
       - loop_auth_token

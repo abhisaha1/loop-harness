@@ -9,7 +9,7 @@ COPY . .
 RUN pnpm build
 
 FROM node:24-bookworm-slim
-ENV NODE_ENV=production LOOP_HOST=0.0.0.0 LOOP_PORT=3000 LOOP_DB_PATH=/data/loop.sqlite LOOP_ARTIFACT_DIR=/data/artifacts HOME=/data/home XDG_DATA_HOME=/data/home/.local/share XDG_CONFIG_HOME=/app/opencode-config
+ENV NODE_ENV=production LOOP_HOST=0.0.0.0 LOOP_PORT=3000 LOOP_DB_PATH=/data/loop.sqlite LOOP_ARTIFACT_DIR=/data/artifacts HOME=/tmp XDG_DATA_HOME=/tmp XDG_CONFIG_HOME=/app/opencode-config
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends gosu \
   && rm -rf /var/lib/apt/lists/* \

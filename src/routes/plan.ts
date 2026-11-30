@@ -12,7 +12,18 @@ export function registerPlanRoutes(app: Hono, planner?: Provider) {
     running = true;
     try {
       return c.json(await planDraft(body.goal, planner, AbortSignal.timeout(60000)));
-    } catch {
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : '';
+      if (reason === 'OpenCode free usage limit reached')
+        return c.json(
+          {
+            error:
+              'OpenCode free usage limit reached. Wait for reset or configure a provider with available quota.',
+          },
+          429,
+        );
+      if (reason === 'OpenCode authentication failed')
+        return c.json({ error: 'OpenCode authentication failed. Check OPENCODE_API_KEY.' }, 401);
       return c.json({ error: 'Planning failed or invalid output' }, 422);
     } finally {
       running = false;

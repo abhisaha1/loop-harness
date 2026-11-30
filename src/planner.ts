@@ -13,7 +13,7 @@ export async function planDraft(goal: string, provider: Provider, signal: AbortS
     'Goal: ' + JSON.stringify(goal),
   ].join(' ');
   const result = await provider.run(prompt, signal);
-  if (result.status !== 'success') throw Error('Planning provider unavailable');
+  if (result.status !== 'success') throw Error(result.summary || 'Planning provider unavailable');
   const graph = workflow.parse({
     ...JSON.parse(result.summary),
     id: randomUUID(),

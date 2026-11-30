@@ -79,7 +79,9 @@ OpenCode for both goal-to-draft planning and agent steps, using
 `LOOP_OPENCODE_MODEL=opencode/big-pickle`. OpenCode free models may change
 availability. Put `OPENCODE_API_KEY` in the host `.env` file; Compose passes
 that one variable into the container. Keep `.env` private and out of version
-control. `LOOP_AI_PROVIDER=codex` selects Codex for both roles;
+control. OpenCode session state uses the container's temporary `/tmp` area;
+the API key is supplied at startup and is not copied into persistent storage.
+`LOOP_AI_PROVIDER=codex` selects Codex for both roles;
 `LOOP_PLANNER` and `LOOP_EXEC_PROVIDER` can independently override it. Set a
 role variable to `disabled` to turn that role off. `LOOP_OPENCODE_MODEL` can
 select a different provider/model ID. No paid fallback is configured. The
