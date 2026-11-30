@@ -17,7 +17,7 @@ Turn a goal into connected jobs, edit the workflow on a canvas, save versioned d
 | Letterpad Newsroom story metadata | Optional, read-only |
 | Authenticated browser UI and HTTP API | Available |
 | Docker deployment | AMD64 and ARM64 CI-tested |
-| AI-generated editable drafts | In development ([#54](https://github.com/abhisaha1/loop-harness/pull/54)) |
+| AI-generated editable drafts | Available with opt-in Codex planner; live provider unverified |
 | Real autonomous scheduling, agent execution and graph evolution | In development |
 
 ## Quick start
@@ -49,7 +49,7 @@ Use Node.js 22 and pnpm 10.12.1:
 
 ```sh
 corepack enable
-pnpm install --frozen-lockfile
+pnpm install --no-frozen-lockfile
 pnpm dev
 ```
 
@@ -63,6 +63,10 @@ pnpm lint
 pnpm format:check
 pnpm build
 ```
+
+## AI-assisted draft creation
+
+Set `LOOP_PLANNER=codex` for the backend and install and authenticate the Codex CLI in its runtime environment. In the New workflow dialog, enter a goal and generate an editable draft of up to four mock-agent jobs. Review and save the draft before previewing it. The planner is disabled by default; live Codex execution has not been validated. Docker requires additional CLI and credential configuration.
 
 ## Try a workflow
 

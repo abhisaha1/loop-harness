@@ -8,11 +8,14 @@ import { openRunHistory } from './run-history';
 import { registerNewsroomRoutes } from './routes/newsroom';
 import { authMiddleware, loadAuthToken, verifySession } from './auth';
 import { registerSessionRoutes } from './session';
+import { registerPlanRoutes } from './routes/plan';
+import { cliProvider, type Provider } from './providers';
 
 export function createApp(
   store: ReturnType<typeof openVersions>,
   history = openRunHistory(process.env.LOOP_DB_PATH ?? ':memory:'),
   token?: string,
+  planner?: Provider,
 ) {
   const app = new Hono();
   app.get('/api/health', (c) => c.json({ status: 'ok' }));
@@ -24,6 +27,7 @@ export function createApp(
     await next();
   });
   app.use('/api/*', authMiddleware(token));
+  registerPlanRoutes(app, planner);
   registerWorkflowRoutes(app, store);
   registerPreviewRoutes(app, store, history);
   registerRunRoutes(app, history);
@@ -34,4 +38,9 @@ export function createApp(
 const databasePath = process.env.LOOP_DB_PATH ?? ':memory:';
 export const store = openVersions(databasePath);
 export const history = openRunHistory(databasePath);
-export const app = createApp(store, history, loadAuthToken());
+export const app = createApp(
+  store,
+  history,
+  loadAuthToken(),
+  process.env.LOOP_PLANNER === 'codex' ? cliProvider('codex', true) : undefined,
+);
