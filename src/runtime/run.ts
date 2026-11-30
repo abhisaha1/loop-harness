@@ -5,6 +5,8 @@ import type { openRunHistory } from '../run-history';
 import type { openScheduler } from '../scheduler';
 import type { createActions } from './actions';
 import type { Provider } from '../providers';
+import type { openHandoffs } from '../handoffs';
+import type { openMemory } from '../memory';
 
 type Providers = Partial<Record<'mock' | 'codex' | 'opencode', Provider>>;
 type Claim = NonNullable<ReturnType<ReturnType<typeof openScheduler>['claim']>>;
@@ -19,6 +21,8 @@ export async function executeClaim(
   actions: ReturnType<typeof createActions>,
   providers: Providers,
   resolveSkill?: (id: string) => Promise<string | undefined>,
+  handoffs?: ReturnType<typeof openHandoffs>,
+  memory?: ReturnType<typeof openMemory>,
 ) {
   let cursor = storedCursor ?? start(graph, version);
   let loop: LoopState = cursor.loop ?? initialLoop();
@@ -43,10 +47,18 @@ export async function executeClaim(
         providers,
         action,
         resolveSkill,
+        searchLearnings: (query) =>
+          (memory?.search(graph.id, query, 5) ?? []).map((row) => String(row.body)),
       });
       cursor = result.cursor;
       let state = result.state;
       let summary = result.action?.summary ?? cursor.summary;
+      handoffs?.save(graph.id, claim.id, nodeId, {
+        summary: (summary || state).slice(0, 2000),
+        nextActions: [],
+        artifactIds: result.action?.artifacts ?? [],
+        questions: [],
+      });
       if (state === 'boundary') {
         if (graph.schedule.type !== 'continuous' || cursor.score === undefined) {
           state = 'succeeded';

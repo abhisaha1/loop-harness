@@ -13,11 +13,11 @@ import './workspace.css';
 function App() {
   const state = useWorkspace();
   return (
-    <div className="flex min-h-dvh bg-background text-foreground">
+    <div className="flex h-dvh min-h-[560px] overflow-hidden bg-background text-foreground">
       <Sidebar {...state} />
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <WorkspaceHeader {...state} />
-        <div className="flex min-w-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1">
           <WorkflowCanvas {...state} />
           <JobInspector {...state} />
         </div>

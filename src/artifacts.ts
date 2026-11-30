@@ -67,5 +67,10 @@ export function openArtifacts(path: string, directory: string) {
       throw new Error('Artifact integrity failure');
     return { metadata: row, bytes };
   }
-  return { save, get, close: () => db.close() };
+  function list(workflow: string) {
+    return db
+      .prepare('SELECT id,run,name,media,checksum,size FROM stored_artifacts WHERE workflow=? ORDER BY rowid DESC LIMIT 100')
+      .all(workflow);
+  }
+  return { save, get, list, close: () => db.close() };
 }

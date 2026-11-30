@@ -6,7 +6,8 @@ export function openMemory(path: string) {
     'PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE VIRTUAL TABLE IF NOT EXISTS learning_fts USING fts5(workflow UNINDEXED,id UNINDEXED,source UNINDEXED,created UNINDEXED,body)',
   );
   function add(workflow: string, source: string, body: string, now = Date.now()) {
-    if (!workflow || !source || !body || body.length > 4000) throw new Error('Invalid learning');
+    if (!workflow || !source || source.length > 256 || !body.trim() || body.length > 4000)
+      throw new Error('Invalid learning');
     const id = randomUUID();
     db.prepare('INSERT INTO learning_fts VALUES(?,?,?,?,?)').run(workflow, id, source, now, body);
     return id;
@@ -29,5 +30,11 @@ export function openMemory(path: string) {
       .prepare('DELETE FROM learning_fts WHERE workflow=? AND created<?')
       .run(workflow, before).changes;
   }
-  return { add, search, prune, close: () => db.close() };
+  function list(workflow: string, query = '') {
+    if (query.trim()) return search(workflow, query, 10);
+    return db
+      .prepare('SELECT id,source,body,created FROM learning_fts WHERE workflow=? ORDER BY CAST(created AS INTEGER) DESC LIMIT 100')
+      .all(workflow);
+  }
+  return { add, search, list, prune, close: () => db.close() };
 }

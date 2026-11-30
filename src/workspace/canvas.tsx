@@ -19,7 +19,7 @@ export function WorkflowCanvas({
   const [stepMenuOpen, setStepMenuOpen] = useState(false);
   return (
     <>
-      <section className="flex min-w-0 flex-1 flex-col">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="flex h-11 items-center justify-between border-b border-border px-4 text-xs text-muted">
           <span>Workflow canvas</span>
           <div className="relative flex items-center gap-2">
@@ -59,7 +59,7 @@ export function WorkflowCanvas({
             )}
           </div>
         </div>
-        <div className="h-[480px] min-h-[420px] flex-1 lg:h-[540px]">
+        <div className="min-h-[240px] min-w-0 flex-1">
           <ReactFlow
             nodes={nodes.map((node) => ({
               ...node,
