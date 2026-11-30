@@ -174,5 +174,5 @@ test('blocks pseudo-tool requests returned as plain text', async () => {
     [],
   );
   expect(result.status).toBe('blocked');
-  expect(result.summary).toContain('native tool calling');
+  expect(result.summary).toContain('supported DSML function block');
 });

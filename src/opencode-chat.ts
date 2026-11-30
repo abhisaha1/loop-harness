@@ -16,7 +16,17 @@ export async function chatWithTools(options: {
   tools: ProviderTool[];
   failure: Failure;
 }): Promise<ProviderResult> {
-  const messages: Message[] = [{ role: 'user', content: options.prompt }];
+  const messages: Message[] = options.tools.length
+    ? [
+        {
+          role: 'system',
+          content:
+            'You are executing a workflow step. Use the provided function tools to perform requested actions. Never pretend to browse or run commands. Do not write tool calls as prose or markup; call only the provided tools. If no available tool can do the task, explain the limitation without claiming it was completed.\n\nTools granted to this step:\n' +
+            options.tools.map((tool) => `${tool.name}: ${tool.description}`).join('\n'),
+        },
+        { role: 'user', content: options.prompt },
+      ]
+    : [{ role: 'user', content: options.prompt }];
   const toolMap = new Map(options.tools.map((tool) => [tool.name, tool]));
   let calls = 0;
   let toolOutputBytes = 0;
@@ -53,20 +63,23 @@ export async function chatWithTools(options: {
         status: 'failed',
         summary: 'OpenCode returned no message in the first response choice.',
       };
-    const toolCalls = message.tool_calls;
-    if (!Array.isArray(toolCalls) || toolCalls.length === 0) {
-      const answer = textContent(message.content);
+    const answer = textContent(message.content);
+    const textToolCalls = parseDsmlToolCalls(answer);
+    const toolCalls = Array.isArray(message.tool_calls) ? message.tool_calls : textToolCalls;
+    if (!toolCalls || toolCalls.length === 0) {
       if (looksLikeToolRequest(answer))
         return {
           status: 'blocked',
           summary:
-            'Agent emitted a tool request as text. Use a model with native tool calling and grant the required step capability.',
+            'Agent emitted an unsupported tool request as text. Grant the matching capability and use a model that returns native tool calls or a supported DSML function block.',
         };
       return answer
         ? { status: 'success', summary: answer.slice(0, 4000) }
         : { status: 'failed', summary: 'OpenCode returned no text in the first response choice.' };
     }
-    messages.push(message);
+    messages.push(
+      Array.isArray(message.tool_calls) ? message : { role: 'assistant', tool_calls: toolCalls },
+    );
     for (const call of toolCalls) {
       if (++calls > 8) return { status: 'failed', summary: 'Agent reached the 8-tool-call limit.' };
       const name = call.function?.name;
@@ -113,6 +126,37 @@ export async function chatWithTools(options: {
 
 function looksLikeToolRequest(value: string) {
   return /<｜DSML｜|<\|tool_call\|>|\bto=(?:Bash|functions\.)/i.test(value);
+}
+
+function parseDsmlToolCalls(value: string): ToolCall[] | undefined {
+  if (!value.includes('<｜DSML｜function_calls>')) return undefined;
+  const block = value.match(/<｜DSML｜function_calls>([\s\S]*?)<｜DSML｜\/function_calls>/)?.[1];
+  if (!block) return undefined;
+  const invocations = [
+    ...block.matchAll(/<｜DSML｜invoke name="([^"<>]{1,80})">([\s\S]*?)<｜DSML｜\/invoke>/g),
+  ];
+  if (!invocations.length) return undefined;
+  return invocations.map(([, name, body], index) => {
+    const args: Record<string, unknown> = {};
+    const parameters = [
+      ...body.matchAll(
+        /<｜DSML｜parameter name="([^"<>]{1,80})">([\s\S]*?)(?=<｜DSML｜parameter name=|$)/g,
+      ),
+    ];
+    for (const [, key, raw] of parameters) {
+      if (Object.hasOwn(args, key)) throw new Error('Duplicate DSML tool parameter.');
+      const content = raw.trim();
+      try {
+        args[key] = JSON.parse(content) as unknown;
+      } catch {
+        args[key] = content;
+      }
+    }
+    return {
+      id: 'dsml-' + index,
+      function: { name, arguments: JSON.stringify(args) },
+    };
+  });
 }
 
 function parse(value: string): ChatResponse | undefined {

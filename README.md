@@ -102,6 +102,8 @@ available in run history and the workflow’s Artifacts view.
 
 Open **Skills** in the sidebar and enter a public GitHub repository URL to browse its `SKILL.md` files. Install a skill, select an **Agent** step, and choose it under **Installed skill**. The skill instructions are loaded into the agent prompt at run time. Installed skill files persist under `$LOOP_SKILLS_DIR` (by default, beside the workflow database). A skill provides instructions; it does not grant tools or permissions. Select capabilities on each Agent step to grant browser access or the isolated script workspace. The initial installer imports only `SKILL.md`, not referenced support files or executable scripts.
 
+This repository includes a Loop-aware browser skill at `skills/loop-harness-browser/SKILL.md`. Install it from the public repository when you want browser guidance that matches Loop Harness's per-step browser permission.
+
 ## Executor capabilities and secrets
 
 The OpenCode tool-call adapter exposes only the capabilities selected on an
