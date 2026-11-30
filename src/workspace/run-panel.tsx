@@ -33,6 +33,17 @@ export function RunPanel({
             {event.nodeId} · {event.state}
           </strong>
           <div className="text-muted">{event.summary}</div>
+          {event.input !== undefined && (
+            <details className="mt-2 rounded border border-border p-2">
+              <summary className="cursor-pointer text-foreground">
+                View provider input ({event.input.length.toLocaleString()} characters; credentials
+                redacted)
+              </summary>
+              <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words text-muted">
+                {event.input}
+              </pre>
+            </details>
+          )}
           {event.artifacts.map((id) => (
             <a
               className="mr-2 underline"
