@@ -7,6 +7,8 @@ node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('h
 chmod 600 secrets/loop_auth_token
 
 cleanup() {
+  docker compose ps -a || true
+  docker compose logs --no-color --tail=100 || true
   docker compose down -v
 }
 trap cleanup EXIT
