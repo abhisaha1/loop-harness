@@ -17,6 +17,7 @@ type Options = {
     promoted?: string;
   }) => void;
   minimumImprovement: number;
+  atomic?: boolean;
 };
 
 // Invoke only at a completed iteration boundary, under the runtime's agent slot.
@@ -51,8 +52,10 @@ export async function evolveAtBoundary(
   }
   const candidate: Workflow = { ...experiment.candidate, status: 'active' };
   validate(candidate);
+  const event = { workflow: id, version: expected, decision: 'promoted', experiment };
+  if (options.atomic) return versions.commitEvolution(candidate, expected, event);
   const promoted = versions.activate(candidate, expected, true);
-  record({ workflow: id, version: expected, decision: 'promoted', experiment, promoted });
+  record({ ...event, promoted });
   return promoted;
 }
 
@@ -84,7 +87,9 @@ export async function rollbackRegression(
       ? after.score < before.score
       : after.score > before.score;
   if (!before.passed || (after.passed && !regressed)) return;
+  const event = { workflow: id, version: expected, decision: 'rolled_back', experiment: { baseVersion: previous, candidate: current, before, after, accepted: false, reason: 'regression' } };
+  if (options.atomic) return versions.commitEvolution(baseline, expected, event);
   const promoted = versions.rollback(id, previous, expected, true);
-  record({ workflow: id, version: expected, decision: 'rolled_back', promoted });
+  record({ ...event, promoted });
   return promoted;
 }
