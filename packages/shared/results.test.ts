@@ -32,20 +32,26 @@ test('successful metrics collection can return stale observations', () => {
   expect(result.outcome.status).toBe('held');
 });
 test('refuses fabricated publication and ambiguous holds', () => {
-  expect(() => jobResult.parse({
-    ...base,
-    outcome: { status: 'published' },
-  })).toThrow();
-  expect(() => jobResult.parse({
-    ...base,
-    outcome: { status: 'held' },
-  })).toThrow();
-  expect(() => jobResult.parse({
-    ...base,
-    freshness: {
-      status: 'stale',
-      observedFrom: '2026-11-30T00:00:00Z',
-      observedUntil: '2026-11-01T00:00:00Z',
-    },
-  })).toThrow();
+  expect(() =>
+    jobResult.parse({
+      ...base,
+      outcome: { status: 'published' },
+    }),
+  ).toThrow();
+  expect(() =>
+    jobResult.parse({
+      ...base,
+      outcome: { status: 'held' },
+    }),
+  ).toThrow();
+  expect(() =>
+    jobResult.parse({
+      ...base,
+      freshness: {
+        status: 'stale',
+        observedFrom: '2026-11-30T00:00:00Z',
+        observedUntil: '2026-11-01T00:00:00Z',
+      },
+    }),
+  ).toThrow();
 });
