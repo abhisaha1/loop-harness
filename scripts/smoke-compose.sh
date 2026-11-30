@@ -34,10 +34,16 @@ curl --silent --fail \
   --data "$workflow" \
   "$url/api/workflows" | grep -q '"version"'
 
+curl --silent --fail --request POST \
+  --header "Authorization: Bearer $token" \
+  "$url/api/workflows/docker-smoke/preview" | grep -q '"runId"'
+
 docker compose restart
 for attempt in $(seq 1 30); do
   if curl --silent --fail --header "Authorization: Bearer $token" "$url/api/workflows/docker-smoke" | grep -q '"docker-smoke"'; then
-    exit 0
+    if curl --silent --fail --header "Authorization: Bearer $token" "$url/api/workflows/docker-smoke/runs" | grep -q '"workflowId":"docker-smoke"'; then
+      exit 0
+    fi
   fi
   sleep 2
 done
