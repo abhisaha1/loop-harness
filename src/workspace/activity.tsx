@@ -1,5 +1,6 @@
 import type { WorkspaceState } from './use-workspace';
 import { RunPanel } from './run-panel';
+import { NewsroomPanel } from './newsroom-panel';
 
 import { Terminal } from 'lucide-react';
 export function ActivityPanel({
@@ -34,6 +35,7 @@ export function ActivityPanel({
           ))}
         </nav>
         <RunPanel runs={runs} events={runEvents} currentRun={currentRun} />
+        <NewsroomPanel />
         <div className="flex items-center gap-2 px-5 py-5 text-xs text-muted">
           <Terminal size={14} />{' '}
           {tab === 'Logs' && events.length ? 'Preview receipts' : 'No records yet.'}
