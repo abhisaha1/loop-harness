@@ -8,12 +8,26 @@ export const initialNodes: Job[] = ['Research', 'Synthesize', 'Evaluate'].map((l
   data: { label, kind: label, provider: 'Mock' },
 }));
 export const initialEdges: Edge[] = [
-  { id: 'a', source: 'research', target: 'synthesize' },
-  { id: 'b', source: 'synthesize', target: 'evaluate' },
+  {
+    id: 'a',
+    source: 'research',
+    sourceHandle: 'source-right',
+    target: 'synthesize',
+    targetHandle: 'target-left',
+  },
+  {
+    id: 'b',
+    source: 'synthesize',
+    sourceHandle: 'source-right',
+    target: 'evaluate',
+    targetHandle: 'target-left',
+  },
   {
     id: 'c',
     source: 'evaluate',
+    sourceHandle: 'source-right',
     target: 'research',
+    targetHandle: 'target-left',
     label: 'Next iteration',
     style: { stroke: '#8580c5', strokeDasharray: '5 4' },
   },

@@ -1,5 +1,5 @@
 import type { WorkspaceState } from './use-workspace';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { newSteps, type NewStep } from './saved-graph';
 import { ReactFlow, Background, Controls, MarkerType } from '@xyflow/react';
@@ -12,11 +12,30 @@ export function WorkflowCanvas({
   connect,
   setSelected,
   setInspect,
+  setTab,
+  setInspectorTab,
   add,
   currentRun,
   runEvents,
 }: WorkspaceState) {
   const [stepMenuOpen, setStepMenuOpen] = useState(false);
+  const focusedFailure = useRef('');
+  useEffect(() => {
+    if (!currentRun || !['failed', 'blocked'].includes(currentRun.state)) return;
+    const failure = [...runEvents]
+      .reverse()
+      .find(
+        (event) => event.runId === currentRun.id && ['failed', 'blocked'].includes(event.state),
+      );
+    if (!failure) return;
+    const key = currentRun.id + ':' + failure.nodeId;
+    if (focusedFailure.current === key) return;
+    focusedFailure.current = key;
+    setSelected(failure.nodeId);
+    setInspect(true);
+    setTab('Logs');
+    setInspectorTab('Step history');
+  }, [currentRun?.id, currentRun?.state, runEvents]);
   return (
     <>
       <section className="flex min-h-0 min-w-0 flex-1 flex-col">
