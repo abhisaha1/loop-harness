@@ -1,1 +1,6 @@
-{"name":"@loop-harness/shared","private":true,"type":"module","exports":"./index.ts"}
+{
+  "name": "@loop-harness/shared",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}

@@ -1,12 +1,63 @@
-import {DatabaseSync} from 'node:sqlite';
-import {randomUUID} from 'node:crypto';
-import {workflow,type Workflow} from '../packages/shared/index';
-export function openVersions(path:string){
- const db=new DatabaseSync(path);db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS graph_versions(workflow TEXT NOT NULL,id TEXT NOT NULL,parent TEXT,payload TEXT NOT NULL,PRIMARY KEY(workflow,id)); CREATE TABLE IF NOT EXISTS graph_heads(workflow TEXT PRIMARY KEY,version TEXT NOT NULL)');
- function get(w:string,id:string){const row=db.prepare('SELECT payload FROM graph_versions WHERE workflow=? AND id=?').get(w,id);return row?workflow.parse(JSON.parse(String(row.payload))):undefined;}
- function head(w:string){const row=db.prepare('SELECT version FROM graph_heads WHERE workflow=?').get(w);return row?String(row.version):undefined;}
- function list(){return db.prepare('SELECT workflow,version FROM graph_heads ORDER BY workflow').all().map(row=>({version:String(row.version),graph:get(String(row.workflow),String(row.version))!}));}
- function activate(graph:Workflow,expected:string|undefined,atBoundary:boolean){if(!atBoundary)throw new Error('Iteration boundary required');const g=workflow.parse(graph);db.exec('BEGIN IMMEDIATE');try{if(head(g.id)!==expected)throw new Error('Stale version');const previous=expected?get(g.id,expected):undefined;if(previous&&(previous.goal!==g.goal||JSON.stringify(previous.metric)!==JSON.stringify(g.metric)))throw new Error('Immutable goal or metric');const id=randomUUID();db.prepare('INSERT INTO graph_versions VALUES(?,?,?,?)').run(g.id,id,expected??null,JSON.stringify(g));db.prepare('INSERT INTO graph_heads VALUES(?,?) ON CONFLICT(workflow) DO UPDATE SET version=excluded.version').run(g.id,id);db.exec('COMMIT');return id;}catch(e){db.exec('ROLLBACK');throw e;}}
- function rollback(w:string,target:string,expected:string,atBoundary:boolean){const g=get(w,target);if(!g)throw new Error('Unknown version');return activate(g,expected,atBoundary);}
- return {get,head,list,activate,rollback,close:()=>db.close()};
+import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
+import { workflow, type Workflow } from '../packages/shared/index';
+export function openVersions(path: string) {
+  const db = new DatabaseSync(path);
+  db.exec(
+    'PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS graph_versions(workflow TEXT NOT NULL,id TEXT NOT NULL,parent TEXT,payload TEXT NOT NULL,PRIMARY KEY(workflow,id)); CREATE TABLE IF NOT EXISTS graph_heads(workflow TEXT PRIMARY KEY,version TEXT NOT NULL)',
+  );
+  function get(w: string, id: string) {
+    const row = db
+      .prepare('SELECT payload FROM graph_versions WHERE workflow=? AND id=?')
+      .get(w, id);
+    return row ? workflow.parse(JSON.parse(String(row.payload))) : undefined;
+  }
+  function head(w: string) {
+    const row = db.prepare('SELECT version FROM graph_heads WHERE workflow=?').get(w);
+    return row ? String(row.version) : undefined;
+  }
+  function list() {
+    return db
+      .prepare('SELECT workflow,version FROM graph_heads ORDER BY workflow')
+      .all()
+      .map((row) => ({
+        version: String(row.version),
+        graph: get(String(row.workflow), String(row.version))!,
+      }));
+  }
+  function activate(graph: Workflow, expected: string | undefined, atBoundary: boolean) {
+    if (!atBoundary) throw new Error('Iteration boundary required');
+    const g = workflow.parse(graph);
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (head(g.id) !== expected) throw new Error('Stale version');
+      const previous = expected ? get(g.id, expected) : undefined;
+      if (
+        previous &&
+        (previous.goal !== g.goal || JSON.stringify(previous.metric) !== JSON.stringify(g.metric))
+      )
+        throw new Error('Immutable goal or metric');
+      const id = randomUUID();
+      db.prepare('INSERT INTO graph_versions VALUES(?,?,?,?)').run(
+        g.id,
+        id,
+        expected ?? null,
+        JSON.stringify(g),
+      );
+      db.prepare(
+        'INSERT INTO graph_heads VALUES(?,?) ON CONFLICT(workflow) DO UPDATE SET version=excluded.version',
+      ).run(g.id, id);
+      db.exec('COMMIT');
+      return id;
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+  }
+  function rollback(w: string, target: string, expected: string, atBoundary: boolean) {
+    const g = get(w, target);
+    if (!g) throw new Error('Unknown version');
+    return activate(g, expected, atBoundary);
+  }
+  return { get, head, list, activate, rollback, close: () => db.close() };
 }

@@ -1,9 +1,33 @@
-import {DatabaseSync} from 'node:sqlite';
-import {randomUUID} from 'node:crypto';
-export function openMemory(path:string){
- const db=new DatabaseSync(path);db.exec("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE VIRTUAL TABLE IF NOT EXISTS learning_fts USING fts5(workflow UNINDEXED,id UNINDEXED,source UNINDEXED,created UNINDEXED,body)");
- function add(workflow:string,source:string,body:string,now=Date.now()){if(!workflow||!source||!body||body.length>4000)throw new Error('Invalid learning');const id=randomUUID();db.prepare('INSERT INTO learning_fts VALUES(?,?,?,?,?)').run(workflow,id,source,now,body);return id;}
- function search(workflow:string,query:string,limit=5){const words=query.slice(0,512).match(/[\p{L}\p{N}]+/gu)?.slice(0,12);if(!words?.length)return [];const match=words.map(w=>'"'+w+'"').join(' OR ');return db.prepare('SELECT id,source,body,created FROM learning_fts WHERE workflow=? AND learning_fts MATCH ? ORDER BY rank LIMIT ?').all(workflow,match,Math.max(1,Math.min(10,Math.trunc(limit)||1)));}
- function prune(workflow:string,before:number){return db.prepare('DELETE FROM learning_fts WHERE workflow=? AND created<?').run(workflow,before).changes;}
- return {add,search,prune,close:()=>db.close()};
+import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
+export function openMemory(path: string) {
+  const db = new DatabaseSync(path);
+  db.exec(
+    'PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE VIRTUAL TABLE IF NOT EXISTS learning_fts USING fts5(workflow UNINDEXED,id UNINDEXED,source UNINDEXED,created UNINDEXED,body)',
+  );
+  function add(workflow: string, source: string, body: string, now = Date.now()) {
+    if (!workflow || !source || !body || body.length > 4000) throw new Error('Invalid learning');
+    const id = randomUUID();
+    db.prepare('INSERT INTO learning_fts VALUES(?,?,?,?,?)').run(workflow, id, source, now, body);
+    return id;
+  }
+  function search(workflow: string, query: string, limit = 5) {
+    const words = query
+      .slice(0, 512)
+      .match(/[\p{L}\p{N}]+/gu)
+      ?.slice(0, 12);
+    if (!words?.length) return [];
+    const match = words.map((w) => '"' + w + '"').join(' OR ');
+    return db
+      .prepare(
+        'SELECT id,source,body,created FROM learning_fts WHERE workflow=? AND learning_fts MATCH ? ORDER BY rank LIMIT ?',
+      )
+      .all(workflow, match, Math.max(1, Math.min(10, Math.trunc(limit) || 1)));
+  }
+  function prune(workflow: string, before: number) {
+    return db
+      .prepare('DELETE FROM learning_fts WHERE workflow=? AND created<?')
+      .run(workflow, before).changes;
+  }
+  return { add, search, prune, close: () => db.close() };
 }

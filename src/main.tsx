@@ -1,52 +1,29 @@
-import {createRoot} from 'react-dom/client';
-import {useState,useEffect} from 'react';
-import {ReactFlow,Background,Controls,Handle,Position,MarkerType,useNodesState,useEdgesState,addEdge,type Connection,type Node,type NodeProps,type Edge} from '@xyflow/react';
-import {Workflow,Plus,Search,PanelLeft,ChevronRight,Play,Pause,Square,Clock,FileText,CheckCircle2,Circle,Settings2,X,Layers,Terminal,ArrowRight} from 'lucide-react';
-import {workflow,type Workflow as Graph} from '../packages/shared/index';
-import {Button} from './components/ui/button';
-import {Input} from './components/ui/input';
-import {Textarea} from './components/ui/textarea';
+import { createRoot } from 'react-dom/client';
+import { useWorkspace } from './workspace/use-workspace';
+import { Sidebar } from './workspace/sidebar';
+import { WorkspaceHeader } from './workspace/header';
+import { WorkflowCanvas } from './workspace/canvas';
+import { JobInspector } from './workspace/inspector';
+import { ActivityPanel } from './workspace/activity';
+import { CreateDialog } from './workspace/create-dialog';
 import '@fontsource-variable/geist';
 import '@xyflow/react/dist/style.css';
 import './workspace.css';
-type Job=Node<{label:string;kind:string;provider:string},'job'>;
-function JobCard({data,selected}:NodeProps<Job>){const Icon=data.kind==='Research'?Search:data.kind==='Evaluate'?CheckCircle2:FileText;return <div className={'w-[210px] rounded-lg border bg-[#202126] shadow-sm '+(selected?'border-[#8984e9] ring-1 ring-[#8984e9]/30':'border-[#393a42]')}><Handle type="target" position={Position.Top}/><div className="flex items-center gap-2.5 px-3 py-3"><div className="rounded-md bg-[#30303c] p-2 text-[#a6a2ee]"><Icon size={15}/></div><div className="min-w-0"><div className="truncate font-medium text-[13px]">{data.label}</div><div className="text-[11px] text-muted">Agent · {data.provider}</div></div></div><div className="flex items-center justify-between border-t border-border px-3 py-2 text-[10px] text-muted"><span className="flex items-center gap-1.5"><Circle size={10}/> Idle</span><span>4K context</span></div><Handle type="source" position={Position.Bottom}/></div>}
-const nodeTypes={job:JobCard};
-const initialNodes:Job[]=['Research','Synthesize','Evaluate'].map((label,i)=>({id:label.toLowerCase(),type:'job',position:{x:0,y:i*145},data:{label,kind:label,provider:'Mock'}}));
-const initialEdges:Edge[]=[{id:'a',source:'research',target:'synthesize'},{id:'b',source:'synthesize',target:'evaluate'},{id:'c',source:'evaluate',target:'research',label:'Next iteration',style:{stroke:'#8580c5',strokeDasharray:'5 4'}}];
-function App(){
- const [nodes,setNodes,onNodesChange]=useNodesState(initialNodes);
- const [edges,setEdges,onEdgesChange]=useEdgesState(initialEdges);
- const [selected,setSelected]=useState('research');
- const [instructions,setInstructions]=useState<Record<string,string>>({research:'Find relevant developments from trusted sources.',synthesize:'Summarize findings into concise reading items.',evaluate:'Check relevance and evidence quality.'});
- const [goal,setGoal]=useState('Discover important AI developments worth reading.');
- const [tab,setTab]=useState('Logs'),[inspectorTab,setInspectorTab]=useState('Configuration');
- const [creating,setCreating]=useState(false),[draft,setDraft]=useState(''),[name,setName]=useState('AI reading inbox'),[schedule,setSchedule]=useState('Manual'),[query,setQuery]=useState(''),[nav,setNav]=useState(false),[inspect,setInspect]=useState(false);
- type Saved={version:string;graph:Graph};
- const [saved,setSaved]=useState<Saved[]>([]),[version,setVersion]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[events,setEvents]=useState<{nodeId:string;state:string;summary:string}[]>([]);
- useEffect(()=>{fetch('/api/workflows').then(async r=>{if(!r.ok)throw Error('API unavailable');setSaved(await r.json());}).catch(()=>setMessage('Workflow API unavailable'));},[]);
- function load(item:Saved){const g=item.graph;if(g.nodes.some(n=>n.type!=='agent'||n.provider!=='mock')){setMessage('This editor currently supports mock agent graphs only');return;}setGoal(g.goal);setName(g.goal.slice(0,45));setNodes(g.nodes.map((n,i)=>({id:n.id,type:'job',position:{x:0,y:i*145},data:{label:n.id,kind:'Agent',provider:'Mock'}})));setEdges(g.edges.map((e,i)=>({id:String(i),source:e.from,target:e.to})));setInstructions(Object.fromEntries(g.nodes.map(n=>[n.id,n.type==='agent'?n.instructions:''])));setSelected(g.entry);setSchedule(g.schedule.type==='manual'?'Manual':g.schedule.type==='continuous'?'Continuous':g.schedule.type);setVersion(item.version);setEvents([]);setNav(false);setMessage('Loaded saved snapshot; save creates a new draft.');}
- async function save(preview:boolean){setBusy(true);setMessage('');try{if(schedule!=='Manual'&&schedule!=='Continuous')throw Error('Only manual and continuous drafts are supported currently');const graph=workflow.parse({id:crypto.randomUUID(),goal,metric:{name:'relevance',direction:'maximize'},status:'draft',schedule:{type:schedule.toLowerCase()},entry:nodes[0]?.id,nodes:nodes.map(n=>({id:n.id,type:'agent',provider:'mock',instructions:instructions[n.id]||n.data.label})),edges:edges.map(e=>({from:e.source,to:e.target}))});const response=await fetch('/api/workflows',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(graph)});if(!response.ok)throw Error('Unable to save draft');const item:Saved=await response.json();setSaved(v=>[...v,item]);setVersion(item.version);setMessage('Draft snapshot saved');if(preview){const run=await fetch('/api/workflows/'+graph.id+'/preview',{method:'POST'});if(!run.ok)throw Error('Preview failed');const result=await run.json();setEvents(result.events);setTab('Logs');setMessage('Mock preview: '+result.state);}}catch(e){setMessage(e instanceof Error?e.message:'Request failed');}finally{setBusy(false);}}
- const active=nodes.find(n=>n.id===selected);
- function connect(c:Connection){setEdges(e=>addEdge(c,e));}
- function empty(){setVersion('');setEvents([]);setName('Untitled workflow');setGoal(draft);setNodes([]);setEdges([]);setSelected('');setCreating(false);}
- function add(){const id=crypto.randomUUID();setNodes(n=>[...n,{id,type:'job',position:{x:0,y:n.length*145},data:{label:'New agent',kind:'Agent',provider:'Mock'}}]);setSelected(id);setInspect(true);}
- return <div className="flex min-h-dvh bg-background text-foreground">
- {nav&&<button aria-label="Close navigation" className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={()=>setNav(false)}/>}
- <aside className={(nav?'flex':'hidden')+' fixed inset-y-0 left-0 z-40 w-[224px] flex-col border-r border-border bg-sidebar p-3 lg:static lg:flex'}>
- <div className="flex items-center gap-2 px-2 py-2 font-semibold"><span className="grid size-7 place-items-center rounded-md bg-primary text-white"><Workflow size={16}/></span>Loop Harness</div>
- <Button className="mt-5 w-full justify-start" variant="outline" onClick={()=>{setCreating(true);setNav(false)}}><Plus size={14}/> New workflow</Button>
- <div className="relative mt-3"><Search size={14} className="absolute left-2.5 top-2.5 text-muted"/><Input className="pl-8" placeholder="Search workflows" value={query} onChange={e=>setQuery(e.target.value)}/></div>
- <div className="mt-6 px-2 text-[11px] font-medium text-muted">Workflows</div>
- {name.toLowerCase().includes(query.toLowerCase())&&<Button variant="ghost" className="mt-2 w-full justify-start bg-accent px-2" onClick={()=>setNav(false)}><Layers size={15}/><span className="flex-1 truncate text-left">{name}</span><Circle size={10} className="text-muted"/></Button>}
- {saved.filter(s=>s.graph.goal.toLowerCase().includes(query.toLowerCase())).map(s=><Button key={s.version} variant="ghost" className="mt-1 w-full justify-start" onClick={()=>load(s)}><Layers size={14}/><span className="truncate">{s.graph.goal}</span></Button>)}<div className="mt-auto border-t border-border px-2 pt-3 text-xs text-muted"><div className="flex items-center gap-2 text-foreground"><span className="size-1.5 rounded-full bg-emerald-400"/> Local workspace</div><div className="mt-2">Local mock preview</div></div></aside>
- <main className="flex min-w-0 flex-1 flex-col"><div className="flex h-12 items-center gap-2 border-b border-border px-4 text-xs text-muted"><Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open navigation" onClick={()=>setNav(true)}><PanelLeft size={16}/></Button><Workflow size={14}/> Workflows <ChevronRight size={12}/><span className="truncate text-foreground">{name}</span></div>
- <header className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div className="min-w-0"><div className="flex items-center gap-2"><h1 className="text-xl font-semibold tracking-tight">{name}</h1><span className="rounded border border-border px-1.5 py-0.5 text-[10px] text-muted">Draft</span></div><p className="mt-1 text-xs text-muted">{goal}</p></div><div className="flex gap-1"><Button disabled={busy||!nodes.length} variant="outline" size="sm" onClick={()=>save(false)}>Save draft copy</Button><Button disabled={busy||!nodes.length} size="sm" onClick={()=>save(true)}><Play size={13}/> Preview</Button><Button disabled variant="ghost" size="icon" aria-label="Pause"><Pause size={14}/></Button><Button disabled variant="ghost" size="icon" aria-label="Stop"><Square size={13}/></Button></div></header>
- <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-border px-5 py-2 text-xs text-muted"><span>Version {version?version.slice(0,8):'—'}</span><span>Iteration —</span><span>Metric: relevance</span><label className="flex items-center gap-2"><Clock size={13}/><select className="rounded bg-sidebar px-1 py-1 text-foreground" value={schedule} onChange={e=>setSchedule(e.target.value)}>{['Manual','Continuous','Interval','Daily','Cron'].map(s=><option key={s}>{s}</option>)}</select></label></div>
- <div className="flex min-w-0 flex-1"><section className="flex min-w-0 flex-1 flex-col"><div className="flex h-11 items-center justify-between border-b border-border px-4 text-xs text-muted"><span>Workflow canvas</span><Button variant="outline" size="sm" onClick={add}><Plus size={13}/> Add agent</Button></div><div className="h-[480px] min-h-[420px] flex-1 lg:h-[540px]"><ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={connect} onNodeClick={(_,n)=>{setSelected(n.id);setInspect(true)}} fitView fitViewOptions={{padding:.22,maxZoom:1}} defaultEdgeOptions={{type:'smoothstep',markerEnd:{type:MarkerType.ArrowClosed,color:'#8580a0'},style:{stroke:'#777785'}}} colorMode="dark"><Background gap={20} size={1} color="#303138"/><Controls showInteractive={false}/></ReactFlow></div></section>
- {inspect&&<button aria-label="Close inspector" className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={()=>setInspect(false)}/>}
- <aside className={(inspect?'block':'hidden')+' fixed inset-x-0 bottom-0 z-40 max-h-[75dvh] overflow-auto rounded-t-xl border border-border bg-sidebar lg:static lg:block lg:w-[292px] lg:max-h-none lg:rounded-none lg:border-y-0 lg:border-r-0'}><div className="flex h-11 items-center justify-between border-b border-border px-4 text-xs text-muted"><span className="flex items-center gap-2"><Settings2 size={14}/> Job inspector</span><Button variant="ghost" size="icon" className="lg:hidden" aria-label="Close inspector" onClick={()=>setInspect(false)}><X size={15}/></Button></div>{active?<><div className="px-4 pt-4 text-base font-semibold">{active.data.label}</div><div className="mt-3 flex border-b border-border px-2">{['Configuration','Context','History'].map(t=><button key={t} onClick={()=>setInspectorTab(t)} className={'px-2 py-2 text-[11px] '+(inspectorTab===t?'border-b border-primary text-foreground':'text-muted')}>{t}</button>)}</div><div className="space-y-4 p-4 text-xs">{inspectorTab==='Configuration'?<><label className="block text-muted">Job name<Input className="mt-2" value={active.data.label} onChange={e=>setNodes(ns=>ns.map(n=>n.id===selected?{...n,data:{...n.data,label:e.target.value}}:n))}/></label><label className="block text-muted">Instructions<Textarea className="mt-2" rows={5} value={instructions[selected]??''} onChange={e=>setInstructions(v=>({...v,[selected]:e.target.value}))}/></label><div className="flex justify-between text-muted">Provider <span className="text-foreground">Mock</span></div><div className="flex justify-between text-muted">Job type <span className="text-foreground">Agent</span></div><Button disabled variant="outline" className="w-full"><Play size={13}/> Run standalone</Button></>:inspectorTab==='Context'?<p className="text-muted">Target: 4K tokens. No execution context yet.</p>:<p className="text-muted">No job history yet.</p>}</div></>:<p className="p-4 text-xs text-muted">Select a job to inspect it.</p>}</aside></div>
- <section className="min-h-28 border-t border-border">{message&&<p role="status" className="px-5 py-2 text-xs text-muted">{message}</p>}<nav className="flex overflow-x-auto border-b border-border px-3">{['Logs','Handoffs','Learnings','Artifacts'].map(t=><button key={t} className={'whitespace-nowrap px-3 py-2.5 text-xs '+(tab===t?'border-b border-primary text-foreground':'text-muted')} onClick={()=>setTab(t)}>{t}</button>)}</nav><div className="flex items-center gap-2 px-5 py-5 text-xs text-muted"><Terminal size={14}/> {tab==='Logs'&&events.length?'Mock preview results':'No records yet.'}</div>{tab==='Logs'&&events.map((e,i)=><div key={i} className="border-t border-border px-5 py-2 text-xs"><strong>{e.nodeId} · {e.state}</strong><p className="mt-1 whitespace-pre-wrap break-words text-muted">{e.summary}</p></div>)}</section></main>
- {creating&&<div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4"><section role="dialog" aria-modal="true" aria-label="New workflow" className="w-full max-w-md rounded-xl border border-border bg-sidebar p-5 shadow-2xl"><h2 className="font-semibold">New workflow</h2><p className="my-3 text-sm text-muted">Describe what you want to achieve.</p><Textarea rows={5} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Research, evaluate, and improve…"/><p className="my-3 text-xs text-muted">AI generation is not connected yet.</p><div className="flex justify-end gap-2"><Button variant="ghost" onClick={()=>setCreating(false)}>Cancel</Button><Button onClick={empty}>Create empty draft <ArrowRight size={14}/></Button></div></section></div>}</div>;
+function App() {
+  const state = useWorkspace();
+  return (
+    <div className="flex min-h-dvh bg-background text-foreground">
+      <Sidebar {...state} />
+      <main className="flex min-w-0 flex-1 flex-col">
+        <WorkspaceHeader {...state} />
+        <div className="flex min-w-0 flex-1">
+          <WorkflowCanvas {...state} />
+          <JobInspector {...state} />
+        </div>
+        <ActivityPanel {...state} />
+      </main>
+      <CreateDialog {...state} />
+    </div>
+  );
 }
-createRoot(document.getElementById('root')!).render(<App/>);
+createRoot(document.getElementById('root')!).render(<App />);
