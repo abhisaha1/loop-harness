@@ -15,7 +15,8 @@ export function openScheduler(path: string) {
     ).run(id, workflowId, dueAt);
     return id;
   }
-  const claim = (now: number, leaseMs = 900000, expectedId?: string) => claimRun(db, now, leaseMs, expectedId);
+  const claim = (now: number, leaseMs = 900000, expectedId?: string) =>
+    claimRun(db, now, leaseMs, expectedId);
   function transition(
     id: string,
     lease: string,

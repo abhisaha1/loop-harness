@@ -9,8 +9,13 @@ export function openManualRuns(path: string, provider: Provider = mockProvider) 
   db.exec(
     'PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS manual_runs(id TEXT PRIMARY KEY,workflow_id TEXT NOT NULL,job_id TEXT NOT NULL,input TEXT NOT NULL,summary TEXT,state TEXT NOT NULL)',
   );
-  const submit = (workflowId: string, jobId: string, input: { text: string } | { priorRunId: string }) => submitManualRun(db, workflowId, jobId, input);
-  const run = (workflowId: string, id: string, signal: AbortSignal) => executeManualRun(db, scheduler, provider, workflowId, id, signal);
+  const submit = (
+    workflowId: string,
+    jobId: string,
+    input: { text: string } | { priorRunId: string },
+  ) => submitManualRun(db, workflowId, jobId, input);
+  const run = (workflowId: string, id: string, signal: AbortSignal) =>
+    executeManualRun(db, scheduler, provider, workflowId, id, signal);
   return {
     submit,
     run,
