@@ -1,8 +1,75 @@
-# Raspberry Pi 5 deployment requirements
-Primary target: Linux ARM64 on Raspberry Pi 5, 64-bit Debian/Raspberry Pi OS. Use existing SSD/NVMe storage and Docker Compose with persistent volumes. No mandatory external database, queue or hosted service.
-## Resource budget
-Default one agent process at a time; provisional idle harness RAM target under 200 MB excluding agent processes. Benchmark on actual Pi before claiming compliance. Prebuild static UI; avoid busy polling; bound logs, artifacts, subprocess CPU/RAM and runtime. Remote inference by default; local inference optional, not required.
-## Security and operations
-Run non-root where practical, no Docker socket mount, restrict workspace paths, isolate credentials, authenticate UI/API/MCP, bind locally by default. Do not expose unauthenticated services to the internet. Use explicit secret mounts or supported credential storage. Never commit tokens. Back up SQLite using a consistent backup method plus artifact directory; test restore. Handle SIGTERM and restart recovery.
-## Validation checklist
-Native ARM64 install/build; SQLite native binding; Codex/OpenCode headless auth and execution; quota pause; restart recovery; memory and CPU measurements; disk retention; backup/restore. No additional paid service required. Electricity and existing subscriptions still have costs.
+# Self-hosted Docker deployment (issue #25)
+
+Primary target: Linux ARM64 on Raspberry Pi 5 (64-bit Debian/Raspberry Pi OS), or Linux AMD64.
+Docker Compose and the existing SQLite database are sufficient; no paid services are required.
+
+## First start
+
+Install Docker Engine and its Compose plugin. Clone this repository, then run:
+
+```sh
+mkdir -p secrets
+chmod 700 secrets
+node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex') + '\\n')" > secrets/loop_auth_token
+chmod 600 secrets/loop_auth_token
+docker compose up -d --build
+docker compose ps
+```
+
+Open `http://127.0.0.1:3000` on the host. Compose publishes the port **only to
+host loopback**, not to the public internet or LAN. For remote administration,
+use an SSH tunnel (`ssh -L 3000:127.0.0.1:3000 pi-host`) or a trusted
+authenticated reverse proxy with HTTPS. Do not publicly expose the port.
+
+The UI is static; **API requests require**
+`Authorization: Bearer <contents-of-secrets/loop_auth_token>`. The current
+UI does not provide a login flow yet, so API-backed UI operations require a
+trusted reverse proxy that injects the token, or an API client:
+
+```sh
+curl -H "Authorization: Bearer $(cat secrets/loop_auth_token)" http://127.0.0.1:3000/api/workflows
+```
+
+For agent integration, use the same bearer token only over local loopback or
+an encrypted authenticated tunnel; never embed it in an agent prompt, workflow,
+URL parameter, committed file or browser-visible JavaScript. MCP transport
+exposure is not implemented by this issue; the auth contract applies when
+an MCP HTTP route is added. Rotate tokens by changing the secret file and
+recreating the container.
+
+## Persistent storage and restart
+
+The named `harness-data` volume stores `/data/loop.sqlite` and
+`/data/artifacts`. SQLite WAL sidecars remain on the same volume. Use
+`docker compose restart` or `docker compose up -d` to restart without
+losing state. **Never** use `docker compose down -v` unless intending to
+delete all stored state.
+
+The app currently persists workflow versions. Additional scheduler,
+action-ledger and artifact stores must be wired to the same volume when
+they are attached to the runtime.
+
+## Backups and recovery
+
+Quiesce writes before copying SQLite: stop the service with
+`docker compose stop`, then back up the entire named volume including
+SQLite, its WAL/SHM sidecars and artifacts. Restore into an empty volume
+before starting the service; preserve ownership and permissions.
+Test a restore on a separate deployment. For live backups, use SQLite's
+consistent `VACUUM INTO` or backup API rather than copying the active DB.
+
+## Operational notes
+
+The container uses a non-root account, dropped Linux capabilities,
+no Docker socket access, a 1 GiB memory ceiling and a health check.
+The health endpoint is intentionally unauthenticated so Docker can probe
+the service; it contains no private data. Production startup fails without
+a token at least 32 characters long. No optional paid provider is enabled.
+Deploy an agent CLI and credential mount only when its adapter is implemented;
+do not supply secrets in image layers.
+
+## Validation
+
+CI runs build, lint and unit tests on x64 and ARM64 Node. A multi-platform
+container build and **on-device Pi 5 startup/restart + measured memory**
+are still required before claiming hardware certification.
