@@ -1,7 +1,16 @@
 import type { WorkspaceState } from './use-workspace';
+import { RunPanel } from './run-panel';
 
 import { Terminal } from 'lucide-react';
-export function ActivityPanel({ message, tab, setTab, events }: WorkspaceState) {
+export function ActivityPanel({
+  message,
+  tab,
+  setTab,
+  events,
+  runs,
+  runEvents,
+  currentRun,
+}: WorkspaceState) {
   return (
     <>
       <section className="min-h-28 border-t border-border">
@@ -24,9 +33,10 @@ export function ActivityPanel({ message, tab, setTab, events }: WorkspaceState) 
             </button>
           ))}
         </nav>
+        <RunPanel runs={runs} events={runEvents} currentRun={currentRun} />
         <div className="flex items-center gap-2 px-5 py-5 text-xs text-muted">
           <Terminal size={14} />{' '}
-          {tab === 'Logs' && events.length ? 'Mock preview results' : 'No records yet.'}
+          {tab === 'Logs' && events.length ? 'Preview receipts' : 'No records yet.'}
         </div>
         {tab === 'Logs' &&
           events.map((e, i) => (
