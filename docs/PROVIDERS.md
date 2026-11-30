@@ -1,0 +1,2 @@
+# Provider smoke test
+On the Pi, install the official Codex and OpenCode CLIs, authenticate with your subscription and confirm the selected OpenCode model is currently free. Run a harmless read-only prompt, cancel a second run and verify quota failures block without fallback. The CLI adapter is disabled by default; its explicit enable flag is not proof of subscription billing. Do not enable until credentials/model pricing are verified. Actual Pi and provider tests remain pending. CLI adapters are provisional; SDK integration remains outstanding.
