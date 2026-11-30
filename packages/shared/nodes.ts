@@ -1,0 +1,31 @@
+import { z } from 'zod';
+import { id, text } from './primitives';
+export const node = z.discriminatedUnion('type', [
+  z.object({
+    id,
+    type: z.literal('agent'),
+    instructions: text,
+    provider: z.enum(['mock', 'codex', 'opencode']),
+  }),
+  z.object({ id, type: z.literal('timer'), seconds: z.number().int().positive() }),
+  z.object({
+    id,
+    type: z.literal('condition'),
+    predicate: z.object({
+      field: z.enum(['success', 'score']),
+      operator: z.enum(['eq', 'gte', 'lte']),
+      value: z.union([z.boolean(), z.number()]),
+    }),
+  }),
+  z.object({
+    id,
+    type: z.literal('action'),
+    action: z.enum(['write_artifact', 'record_note']),
+    input: z.record(z.unknown()),
+  }),
+]);
+export const edge = z.object({
+  from: id,
+  to: id,
+  when: z.enum(['always', 'true', 'false']).default('always'),
+});
