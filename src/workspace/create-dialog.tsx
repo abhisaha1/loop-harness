@@ -31,7 +31,9 @@ export function CreateDialog({
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Research, evaluate, and improve…"
             />
-            <p className="my-3 text-xs text-muted">Generate an editable draft with AI, or start with an empty canvas.</p>
+            <p className="my-3 text-xs text-muted">
+              Generate an editable draft with AI, or start with an empty canvas.
+            </p>
             {message && <p className="my-2 text-sm text-muted">{message}</p>}
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="ghost" disabled={busy} onClick={() => setCreating(false)}>
