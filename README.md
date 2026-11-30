@@ -69,16 +69,19 @@ pnpm build
 
 ## AI-assisted draft creation and execution
 
-The Docker deployment installs OpenCode and selects `opencode/big-pickle` for
-draft planning and agent steps. Put `OPENCODE_API_KEY=...` in the host `.env`
-file; Compose passes only that key to the container. Keep `.env` private and
-out of version control. OpenCode free models may change availability.
+The Docker deployment calls OpenCode's OpenAI-compatible inference API for
+draft planning and agent steps, using `kimi-k2.6` by default. Put
+`OPENCODE_API_KEY=...` in the host `.env` file; Compose passes only that key to
+the container. Keep `.env` private and out of version control. Override
+`LOOP_OPENCODE_MODEL` or `LOOP_OPENCODE_BASE_URL` when selecting another model
+or compatible endpoint.
 Set `LOOP_AI_PROVIDER=codex` to use Codex for both planning and execution, or
-override `LOOP_PLANNER`, `LOOP_EXEC_PROVIDER`, and `LOOP_OPENCODE_MODEL` in the
-Compose environment. There is no paid-model fallback. OpenCode runs use a
-text-only agent with its tools denied; workflow actions remain explicit,
-separately configured steps. Generate an editable draft in the New workflow
-dialog, review it, and save it before running.
+override `LOOP_PLANNER`, `LOOP_EXEC_PROVIDER`, `LOOP_OPENCODE_MODEL`, and
+`LOOP_OPENCODE_BASE_URL` in the Compose environment. The API provider makes no
+automatic model fallback. Agent instructions are sent as text-only chat
+requests; workflow actions remain explicit, separately configured steps.
+Generate an editable draft in the New workflow dialog, review it, and save it
+before running.
 
 Agent steps receive bounded summaries and artifact contents from earlier steps
 in the same run, plus relevant learnings saved for that workflow. Set the

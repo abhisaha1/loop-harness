@@ -10,6 +10,7 @@ import { authMiddleware, loadAuthToken, loadHermesReadAccess, verifySession } fr
 import { registerSessionRoutes } from './session';
 import { registerPlanRoutes } from './routes/plan';
 import { cliProvider, type Provider } from './providers';
+import { openCodeProvider } from './opencode-provider';
 import { openArtifacts } from './artifacts';
 import { openScheduler } from './scheduler';
 import { registerRuntimeRoutes } from './routes/runtime';
@@ -72,9 +73,13 @@ export const history = openRunHistory(databasePath);
 const token = loadAuthToken();
 const hermes = loadHermesReadAccess();
 const aiProvider = process.env.LOOP_AI_PROVIDER ?? '';
-const opencode = (enabled: boolean) =>
-  cliProvider('opencode', enabled, process.env.LOOP_OPENCODE_MODEL ?? 'opencode/big-pickle');
-const codex = (enabled: boolean) => cliProvider('codex', enabled);
+const opencode = () =>
+  openCodeProvider({
+    apiKey: process.env.OPENCODE_API_KEY ?? '',
+    model: process.env.LOOP_OPENCODE_MODEL ?? 'kimi-k2.6',
+    baseUrl: process.env.LOOP_OPENCODE_BASE_URL,
+  });
+const codex = (enabled: boolean) => cliProvider(enabled);
 function configureRuntime() {
   const root = process.env.LOOP_ARTIFACT_DIR;
   const googleDirectory = process.env.LOOP_GOOGLE_CREDENTIALS;
@@ -100,7 +105,7 @@ function configureRuntime() {
     memory,
     providers:
       (process.env.LOOP_EXEC_PROVIDER ?? aiProvider) === 'opencode'
-        ? { opencode: opencode(true) }
+        ? { opencode: opencode() }
         : (process.env.LOOP_EXEC_PROVIDER ?? aiProvider) === 'codex'
           ? { codex: codex(true) }
           : {},
@@ -113,7 +118,7 @@ export const app = createApp(
   history,
   token,
   (process.env.LOOP_PLANNER ?? aiProvider) === 'opencode'
-    ? opencode(true)
+    ? opencode()
     : (process.env.LOOP_PLANNER ?? aiProvider) === 'codex'
       ? codex(true)
       : undefined,

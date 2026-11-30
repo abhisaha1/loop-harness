@@ -14,17 +14,20 @@ export function registerPlanRoutes(app: Hono, planner?: Provider) {
       return c.json(await planDraft(body.goal, planner, AbortSignal.timeout(60000)));
     } catch (error) {
       const reason = error instanceof Error ? error.message : '';
-      if (reason === 'OpenCode free usage limit reached')
-        return c.json(
-          {
-            error:
-              'OpenCode free usage limit reached. Wait for reset or configure a provider with available quota.',
-          },
-          429,
-        );
-      if (reason === 'OpenCode authentication failed')
-        return c.json({ error: 'OpenCode authentication failed. Check OPENCODE_API_KEY.' }, 401);
-      return c.json({ error: 'Planning failed or invalid output' }, 422);
+      const status = reason.includes('credit limit')
+        ? 429
+        : reason.includes('authentication or model access failed')
+          ? 401
+          : reason.includes('model or endpoint not found')
+            ? 400
+            : reason.includes('inference service returned') ||
+                reason.includes('inference request failed')
+              ? 502
+              : 422;
+      return c.json(
+        { error: reason || 'Planning failed or returned invalid workflow data' },
+        status,
+      );
     } finally {
       running = false;
     }
