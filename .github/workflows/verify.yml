@@ -7,6 +7,30 @@ on:
 permissions:
   contents: read
 jobs:
+  temporary_format:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: issue-46-durable-run-history
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm format
+      - name: Commit formatting
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src packages
+          if ! git diff --cached --quiet; then
+            git commit -m "Format run history files"
+            git push
+          fi
   verify:
     strategy:
       fail-fast: false
