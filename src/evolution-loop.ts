@@ -87,7 +87,19 @@ export async function rollbackRegression(
       ? after.score < before.score
       : after.score > before.score;
   if (!before.passed || (after.passed && !regressed)) return;
-  const event = { workflow: id, version: expected, decision: 'rolled_back', experiment: { baseVersion: previous, candidate: current, before, after, accepted: false, reason: 'regression' } };
+  const event = {
+    workflow: id,
+    version: expected,
+    decision: 'rolled_back',
+    experiment: {
+      baseVersion: previous,
+      candidate: current,
+      before,
+      after,
+      accepted: false,
+      reason: 'regression',
+    },
+  };
   if (options.atomic) return versions.commitEvolution(baseline, expected, event);
   const promoted = versions.rollback(id, previous, expected, true);
   record({ ...event, promoted });

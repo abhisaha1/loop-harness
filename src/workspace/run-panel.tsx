@@ -1,3 +1,4 @@
+import { MissingRuntime, RuntimeInstaller } from './runtime-installer';
 import type { RunReceipt, StepReceipt } from './run-api';
 
 export function RunPanel({
@@ -27,12 +28,25 @@ export function RunPanel({
         {currentRun?.nextRunAt ? new Date(currentRun.nextRunAt).toLocaleString() : 'Not scheduled'}
       </div>
       {currentRun?.blocker && <div role="alert">Blocked: {currentRun.blocker}</div>}
+      <RuntimeInstaller />
       {events.map((event, index) => (
         <div key={index} className="border-t border-border pt-2">
           <strong>
             {event.nodeId} · {event.state}
           </strong>
           <div className="text-muted">{event.summary}</div>
+          <MissingRuntime state={event.state} summary={event.summary} />
+          {event.input !== undefined && (
+            <details className="mt-2 rounded border border-border p-2">
+              <summary className="cursor-pointer text-foreground">
+                View provider input ({event.input.length.toLocaleString()} characters; credentials
+                redacted)
+              </summary>
+              <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words text-muted">
+                {event.input}
+              </pre>
+            </details>
+          )}
           {event.artifacts.map((id) => (
             <a
               className="mr-2 underline"

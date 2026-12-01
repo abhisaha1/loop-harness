@@ -12,6 +12,10 @@ mkdir -p secrets
 chmod 700 secrets
 openssl rand -hex 32 > secrets/loop_auth_token
 chmod 600 secrets/loop_auth_token
+openssl rand -hex 32 > secrets/loop_executor_token
+chmod 600 secrets/loop_executor_token
+cp .env.executor.example .env.executor
+chmod 600 .env.executor
 docker compose up -d --build
 docker compose ps
 ```
@@ -72,7 +76,7 @@ the service; it contains no private data. Production startup fails without
 a token at least 32 characters long. Do not supply provider secrets in image
 layers.
 
-### OpenCode AI provider
+### OpenCode AI provider and workflow executors
 
 The image includes OpenCode. By default, `LOOP_AI_PROVIDER=opencode` enables
 OpenCode for both goal-to-draft planning and agent steps, using
@@ -84,10 +88,28 @@ the API key is supplied at startup and is not copied into persistent storage.
 `LOOP_AI_PROVIDER=codex` selects Codex for both roles;
 `LOOP_PLANNER` and `LOOP_EXEC_PROVIDER` can independently override it. Set a
 role variable to `disabled` to turn that role off. `LOOP_OPENCODE_MODEL` can
-select a different provider/model ID. No paid fallback is configured. The
-OpenCode agent profile denies all tools and runs outside the application
-directory, so it returns text only; connect workflow actions explicitly as
-action steps.
+select a different provider/model ID. No paid fallback is configured. Goal
+planning runs without tools. During a workflow run, an OpenCode agent receives
+native function tools only for capabilities selected on that Agent step.
+Browser access attaches to `LOOP_AGENT_BROWSER_CDP` and pins a separate tab.
+The Pi host overlay sets this to port 45609, the existing Hermes browser
+tunnel; set the environment variable to a different CDP port when needed.
+
+Script execution runs in a second container with its own persistent workspace
+volume. It has no Loop database, artifacts, host filesystem or Docker socket.
+The worker bounds memory, CPU, process count, output, workspace size and command
+duration; runs each workflow as a distinct unprivileged user; and allows only
+Node/npm, Python/venv/pip, Git, curl, wget and shell commands. Network access is
+available for package installs and APIs. It cannot install OS packages.
+
+Optional step secrets go in `.env.executor` as
+`LOOP_EXECUTOR_SECRET_NAME=value`. The UI shows names, never values. Select
+only the secrets an Agent step needs. The worker passes those values to its
+script process and redacts exact matches from output. Code controlled by an
+agent can still use or transmit selected secrets; this is part of granting that
+step script access. Recreate the harness container after changing the file.
+The worker API token is stored in `secrets/loop_executor_token`, mounted as a
+Docker secret, and is not included in script process environments.
 
 ## Validation
 
@@ -150,3 +172,22 @@ Generate a separate random token and mount it with
 host's token file and `LOOP_HERMES_WORKFLOW_ID` to a saved workflow's ID.
 Hermes can read that workflow's run receipts, artifacts, and schedule status
 using its bearer token. The token grants no login or dispatch permissions.
+
+## Optional workflow evolution
+
+Evolution is disabled unless `LOOP_EVOLUTION_WORKFLOW` names a workflow. For Compose,
+set the following in the harness environment file selected by `LOOP_EXECUTOR_ENV_FILE`.
+
+- `LOOP_EVOLUTION_WORKFLOW` is the workflow ID.
+- `LOOP_EVOLUTION_FIXTURE` is the fixed representative input, up to 3,800 characters.
+- `LOOP_EVOLUTION_RUBRIC` is the fixed grading rubric, up to 4,000 characters.
+- `LOOP_EVOLUTION_JUDGE_MODEL` is the OpenCode model used for grading.
+
+The configured OpenCode key is used for proposals and evaluations, which can incur
+provider charges. This initial mode is limited to text-only OpenCode graphs that
+use no skills, tool capabilities, selected secrets, or artifacts and do not run
+continuously. It evaluates a proposal after a successful run using the same fixture
+for the baseline and candidate. An experiment releases the agent slot within three
+minutes. Both versions must pass the rubric and the candidate must improve by at
+least five points. Promotions and rollbacks are saved together with their receipts
+and shown in the workflow canvas.

@@ -1,5 +1,6 @@
 import { mutationProposal, type Workflow } from '../packages/shared/index';
 import type { Provider } from './providers';
+import { jsonArtifactBytes } from './json-artifact';
 
 export const optimizerPrompt = `You are a workflow optimization agent.
 Improve the fixed workflow goal and metric through measurable incremental changes.
@@ -30,12 +31,18 @@ export function buildOptimizerPrompt(graph: Workflow, version: string, evidence:
 
 // Use a separately configured, trusted text-only provider with no write tools.
 export function createEvolutionProposer(provider: Provider) {
-  return async (graph: Workflow, version: string, evidence: string) => {
-    const signal = AbortSignal.timeout(120_000);
+  return async (
+    graph: Workflow,
+    version: string,
+    evidence: string,
+    signal = AbortSignal.timeout(120_000),
+  ) => {
     const result = await provider.run(buildOptimizerPrompt(graph, version, evidence), signal);
     if (signal.aborted || result.status !== 'success')
       throw new Error('Optimizer did not complete');
-    const proposal = mutationProposal.parse(JSON.parse(result.summary));
+    const proposal = mutationProposal.parse(
+      JSON.parse(jsonArtifactBytes(result.summary).toString('utf8')),
+    );
     if (proposal.baseVersion !== version) throw new Error('Stale optimizer proposal');
     const allowed = new Set(
       graph.nodes.flatMap((node) => (node.type === 'agent' ? [node.provider] : [])),
@@ -43,8 +50,13 @@ export function createEvolutionProposer(provider: Provider) {
     for (const node of proposal.nodes) {
       if (node.type === 'agent' && !allowed.has(node.provider))
         throw new Error('Optimizer introduced an unauthorized provider');
-      if (node.type === 'agent' && node.skill)
-        throw new Error('Optimizer experiments cannot use installed skills');
+      if (
+        node.type === 'agent' &&
+        (node.skill || node.artifactName || node.capabilities?.length || node.secrets?.length)
+      )
+        throw new Error(
+          'Optimizer experiments must run without skills, tools, secrets or artifacts',
+        );
     }
     return proposal;
   };

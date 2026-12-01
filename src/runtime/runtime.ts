@@ -1,5 +1,4 @@
 import type { Workflow } from '../../packages/shared/index';
-import { actionInputs } from '../../packages/shared/action-input';
 import type { openArtifacts } from '../artifacts';
 import type { openRunHistory } from '../run-history';
 import type { openVersions } from '../versions';
@@ -12,7 +11,9 @@ import type { createGoogleCollector } from '../connectors/google';
 import type { Newsroom } from '../connectors/newsroom';
 import { createActions } from './actions';
 import { executeClaim } from './run';
+import { workflowValidator } from './validate';
 import { evolveCompletedRun, type RuntimeEvolution } from './evolution';
+import type { CapabilityRegistry } from '../executor/registry';
 
 export function createRuntime(
   versions: ReturnType<typeof openVersions>,
@@ -27,6 +28,8 @@ export function createRuntime(
     skills?: SkillLibrary;
     handoffs?: ReturnType<typeof openHandoffs>;
     memory?: ReturnType<typeof openMemory>;
+    capabilities?: CapabilityRegistry;
+    secretNames?: string[];
   } = {},
 ) {
   const actions = createActions(artifacts, options.collect, options.newsroom);
@@ -79,14 +82,33 @@ export function createRuntime(
         options.handoffs,
         options.memory,
         artifacts,
+        options.capabilities,
       )
-        .then(async () => {
-          if (options.evolution && history.get(claim.id)?.state === 'succeeded')
-            await evolveCompletedRun(options.evolution, versions, graph, details.version, validate);
-        })
         .catch(() => {
           queue.transition(claim.id, claim.lease, 'blocked');
           console.error('Workflow run could not save a receipt');
+          return false;
+        })
+        .then(async (completed) => {
+          if (
+            completed === false ||
+            !options.evolution ||
+            history.get(claim.id)?.state !== 'succeeded'
+          )
+            return;
+          const mayContinue = () => !closed && !queue.runtime.state(graph.id)?.paused;
+          try {
+            await evolveCompletedRun(
+              options.evolution,
+              versions,
+              graph,
+              details.version,
+              validate,
+              mayContinue,
+            );
+          } catch {
+            console.error('Workflow evolution could not save a receipt');
+          }
         })
         .finally(() => {
           active = undefined;
@@ -96,35 +118,7 @@ export function createRuntime(
     }
   }
 
-  function validate(graph: Workflow) {
-    if (graph.schedule.type === 'cron')
-      throw Error('Use a manual, daily, interval or continuous schedule');
-    for (const node of graph.nodes) {
-      if (node.type === 'agent' && node.provider !== 'mock' && !options.providers?.[node.provider])
-        throw Error('Provider unavailable for step ' + node.id);
-      if (node.type !== 'action') continue;
-      if (!actions.capabilities[node.action])
-        throw Error('Connector unavailable for step ' + node.id);
-      if (
-        node.action === 'newsroom_run' &&
-        node.input.mode === 'publish' &&
-        !options.newsroom?.allowsPublish
-      )
-        throw Error('Publishing is disabled for step ' + node.id);
-      if (!actionInputs[node.action].safeParse(node.input).success)
-        throw Error('Check inputs for step ' + node.id);
-      if (
-        node.action === 'search_opportunity' &&
-        !graph.nodes.some(
-          (source) =>
-            source.id === node.input.source &&
-            source.type === 'action' &&
-            source.action === 'google_report',
-        )
-      )
-        throw Error('Select a Google report step for ' + node.id);
-    }
-  }
+  const validate = workflowValidator(actions.capabilities, options);
   function enqueue(id: string) {
     const version = versions.head(id);
     const graph = version && versions.get(id, version);

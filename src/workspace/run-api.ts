@@ -16,6 +16,7 @@ export type StepReceipt = {
   nodeId: string;
   state: string;
   summary: string;
+  input?: string;
   occurredAt: number;
   artifacts: string[];
 };

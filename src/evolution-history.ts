@@ -1,6 +1,12 @@
 import { DatabaseSync } from 'node:sqlite';
 
-export type EvolutionEvent = { workflow: string; version: string; decision: string; promoted?: string; experiment?: unknown };
+export type EvolutionEvent = {
+  workflow: string;
+  version: string;
+  decision: string;
+  promoted?: string;
+  experiment?: unknown;
+};
 
 export function ensureEvolutionHistory(db: DatabaseSync) {
   db.exec(`PRAGMA busy_timeout=5000;
@@ -11,8 +17,16 @@ export function ensureEvolutionHistory(db: DatabaseSync) {
 }
 
 export function insertEvolutionEvent(db: DatabaseSync, event: EvolutionEvent) {
-  db.prepare('INSERT INTO evolution_events(workflow,version,decision,promoted,payload,created) VALUES(?,?,?,?,?,?)')
-        .run(event.workflow, event.version, event.decision, event.promoted ?? null, JSON.stringify(event.experiment ?? null), Date.now());
+  db.prepare(
+    'INSERT INTO evolution_events(workflow,version,decision,promoted,payload,created) VALUES(?,?,?,?,?,?)',
+  ).run(
+    event.workflow,
+    event.version,
+    event.decision,
+    event.promoted ?? null,
+    JSON.stringify(event.experiment ?? null),
+    Date.now(),
+  );
 }
 
 export function openEvolutionHistory(path: string) {
@@ -21,7 +35,9 @@ export function openEvolutionHistory(path: string) {
   return {
     record: (event: EvolutionEvent) => insertEvolutionEvent(db, event),
     list(workflow: string) {
-      return db.prepare('SELECT * FROM evolution_events WHERE workflow=? ORDER BY id DESC LIMIT 100').all(workflow);
+      return db
+        .prepare('SELECT * FROM evolution_events WHERE workflow=? ORDER BY id DESC LIMIT 100')
+        .all(workflow);
     },
     close: () => db.close(),
   };

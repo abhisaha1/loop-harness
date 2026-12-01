@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { agentPromptLimit } from './agent-prompt';
 
 export type RunState = 'running' | 'waiting' | 'succeeded' | 'failed' | 'blocked' | 'cancelled';
 export type RunEvent = {
@@ -7,6 +8,7 @@ export type RunEvent = {
   nodeId: string;
   state: string;
   summary: string;
+  input?: string;
   occurredAt: number;
   artifacts: string[];
 };
@@ -37,10 +39,13 @@ export function openRunHistory(path: string) {
     CREATE TABLE IF NOT EXISTS observed_events(
       id INTEGER PRIMARY KEY AUTOINCREMENT,run_id TEXT NOT NULL REFERENCES observed_runs(id),
       node_id TEXT NOT NULL,state TEXT NOT NULL,summary TEXT NOT NULL,
-      occurred_at INTEGER NOT NULL,artifacts TEXT NOT NULL
+      occurred_at INTEGER NOT NULL,artifacts TEXT NOT NULL,input TEXT
     );
     CREATE INDEX IF NOT EXISTS observed_run_events ON observed_events(run_id,id);
     PRAGMA foreign_keys=ON;`);
+  const eventColumns = db.prepare('PRAGMA table_info(observed_events)').all();
+  if (!eventColumns.some((column) => String(column.name) === 'input'))
+    db.exec('ALTER TABLE observed_events ADD COLUMN input TEXT');
 
   function start(
     workflowId: string,
@@ -68,7 +73,11 @@ export function openRunHistory(path: string) {
     status: RunState,
     nextNode?: string,
   ) {
-    if (event.summary.length > 4000 || event.artifacts.length > 20)
+    if (
+      event.summary.length > 4000 ||
+      event.artifacts.length > 20 ||
+      (event.input?.length ?? 0) > agentPromptLimit
+    )
       throw Error('Run event exceeds limits');
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -76,7 +85,7 @@ export function openRunHistory(path: string) {
       if (!row || !['running', 'waiting'].includes(String(row.state)))
         throw Error('Run is not writable');
       db.prepare(
-        'INSERT INTO observed_events(run_id,node_id,state,summary,occurred_at,artifacts) VALUES(?,?,?,?,?,?)',
+        'INSERT INTO observed_events(run_id,node_id,state,summary,occurred_at,artifacts,input) VALUES(?,?,?,?,?,?,?)',
       ).run(
         runId,
         event.nodeId,
@@ -84,6 +93,7 @@ export function openRunHistory(path: string) {
         event.summary,
         event.occurredAt,
         JSON.stringify(event.artifacts),
+        event.input ?? null,
       );
       const finished = ['succeeded', 'failed', 'blocked', 'cancelled'].includes(status);
       db.prepare(
@@ -106,14 +116,18 @@ export function openRunHistory(path: string) {
     return db
       .prepare('SELECT * FROM observed_events WHERE run_id=? ORDER BY id')
       .all(runId)
-      .map((row) => ({
-        runId,
-        nodeId: String(row.node_id),
-        state: String(row.state),
-        summary: String(row.summary),
-        occurredAt: Number(row.occurred_at),
-        artifacts: JSON.parse(String(row.artifacts)) as string[],
-      }));
+      .map((row) => {
+        const event: RunEvent = {
+          runId,
+          nodeId: String(row.node_id),
+          state: String(row.state),
+          summary: String(row.summary),
+          occurredAt: Number(row.occurred_at),
+          artifacts: JSON.parse(String(row.artifacts)) as string[],
+        };
+        if (typeof row.input === 'string') event.input = row.input;
+        return event;
+      });
   }
   function get(runId: string): RunRecord | undefined {
     const row = db.prepare('SELECT * FROM observed_runs WHERE id=?').get(runId);

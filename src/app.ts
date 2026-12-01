@@ -9,9 +9,8 @@ import { registerNewsroomRoutes } from './routes/newsroom';
 import { authMiddleware, loadAuthToken, loadHermesReadAccess, verifySession } from './auth';
 import { registerSessionRoutes } from './session';
 import { registerPlanRoutes } from './routes/plan';
-import { cliProvider, type Provider } from './providers';
-import { openCodeProvider } from './opencode-provider';
-import type { OpenCodeProvider } from './opencode-provider';
+import { cliProvider, resolveAgentProvider, type Provider } from './providers';
+import { openCodeProvider, type OpenCodeProvider } from './opencode-provider';
 import { openProviderSettings } from './provider-settings';
 import { registerProviderSettingsRoutes } from './routes/provider-settings';
 import { openArtifacts } from './artifacts';
@@ -25,10 +24,15 @@ import { openSkillLibrary, type SkillLibrary } from './skills';
 import { registerSkillRoutes } from './routes/skills';
 import { openHandoffs } from './handoffs';
 import { openMemory } from './memory';
-import { createEvolutionEvaluator } from './evolution-evaluator';
-import { createEvolutionProposer } from './evolution-proposer';
-import { openEvolutionHistory } from './evolution-history';
+import { configureEvolution } from './evolution-config';
 import { registerObservabilityRoutes } from './routes/observability';
+import { createCapabilityRegistry } from './executor/registry';
+import { browserTool } from './executor/browser';
+import { registerExecutorRoutes } from './routes/executor';
+import { createWorkerClient } from './executor/worker-client';
+import { scriptTools } from './executor/scripts';
+import { readFileSync } from 'node:fs';
+import type { AgentProvider } from './planner';
 
 export function createApp(
   store: ReturnType<typeof openVersions>,
@@ -45,6 +49,9 @@ export function createApp(
   skills?: SkillLibrary,
   openCode?: OpenCodeProvider,
   providerSettings?: ReturnType<typeof openProviderSettings>,
+  executorCapabilities = capabilities,
+  agentProvider: AgentProvider = 'mock',
+  executorWorker?: ReturnType<typeof createWorkerClient>,
 ) {
   const app = new Hono();
   app.get('/api/health', (c) => c.json({ status: 'ok' }));
@@ -58,12 +65,13 @@ export function createApp(
   if (hermes && (!token || token === hermes.token))
     throw Error('Hermes requires a separate read-only token');
   app.use('/api/*', authMiddleware(token, hermes));
-  registerPlanRoutes(app, planner);
+  registerPlanRoutes(app, planner, executorCapabilities, skills, agentProvider);
   if (openCode && providerSettings) registerProviderSettingsRoutes(app, openCode, providerSettings);
   registerWorkflowRoutes(app, store, execution?.runtime);
   registerPreviewRoutes(app, store, history);
   registerRunRoutes(app, history);
   registerSkillRoutes(app, skills);
+  registerExecutorRoutes(app, executorCapabilities, token ? executorWorker : undefined);
   registerObservabilityRoutes(app, { handoffs: execution?.handoffs, memory: execution?.memory });
   registerNewsroomRoutes(app);
   if (execution) registerRuntimeRoutes(app, store, execution.runtime, execution.artifacts);
@@ -82,13 +90,58 @@ export const history = openRunHistory(databasePath);
 const token = loadAuthToken();
 const hermes = loadHermesReadAccess();
 const aiProvider = process.env.LOOP_AI_PROVIDER ?? '';
+const agentProvider = resolveAgentProvider(process.env.LOOP_EXEC_PROVIDER ?? aiProvider);
 const providerSettings = openProviderSettings(databasePath);
 const opencode = openCodeProvider({
   apiKey: process.env.OPENCODE_API_KEY ?? '',
   model: providerSettings.getModel(),
   baseUrl: process.env.LOOP_OPENCODE_BASE_URL,
 });
-const codex = (enabled: boolean) => cliProvider(enabled);
+const browserCdp = process.env.LOOP_AGENT_BROWSER_CDP ?? '';
+const browserConfigured =
+  /^[0-9]{1,5}$/.test(browserCdp) && Number(browserCdp) > 0 && Number(browserCdp) <= 65535;
+const secretPrefix = 'LOOP_EXECUTOR_SECRET_';
+const secretValues = Object.fromEntries(
+  Object.entries(process.env)
+    .filter(([name, value]) => name.startsWith(secretPrefix) && Boolean(value))
+    .map(([name, value]) => [name.slice(secretPrefix.length), value ?? ''])
+    .filter(([name]) => /^[A-Z][A-Z0-9_]{0,63}$/.test(name)),
+);
+const executorToken = process.env.LOOP_EXECUTOR_TOKEN_FILE
+  ? readFileSync(process.env.LOOP_EXECUTOR_TOKEN_FILE, 'utf8').trim()
+  : '';
+const executorUrl = process.env.LOOP_EXECUTOR_URL ?? '';
+const worker =
+  executorUrl && executorToken ? createWorkerClient(executorUrl, executorToken) : undefined;
+export const capabilities = createCapabilityRegistry([
+  {
+    id: 'browser',
+    name: 'Interactive browser',
+    description: 'Control a separate pinned tab in the shared CDP browser.',
+    tools: ['Bash'],
+    available: browserConfigured,
+    createTools: (context) => [
+      browserTool({
+        cdpPort: browserCdp,
+        workflowId: context.workflowId,
+        runId: context.runId,
+        onEvent: context.onEvent,
+      }),
+    ],
+  },
+  {
+    id: 'scripts',
+    name: 'Scripts and workspace',
+    description:
+      'Read and write workflow files, install project packages, and run commands in a locked-down worker.',
+    tools: ['workspace_list', 'workspace_read', 'workspace_write', 'run_command'],
+    available: Boolean(worker),
+    createTools: (context) => {
+      if (!worker) throw Error('Script worker is not configured.');
+      return scriptTools({ worker, context, secretValues });
+    },
+  },
+]);
 function configureRuntime() {
   const root = process.env.LOOP_ARTIFACT_DIR;
   const googleDirectory = process.env.LOOP_GOOGLE_CREDENTIALS;
@@ -106,39 +159,21 @@ function configureRuntime() {
   const artifacts = openArtifacts(databasePath, root);
   const handoffs = openHandoffs(databasePath);
   const memory = openMemory(databasePath);
-  const evolutionId = process.env.LOOP_EVOLUTION_WORKFLOW;
-  const fixture = process.env.LOOP_EVOLUTION_FIXTURE;
-  const rubric = process.env.LOOP_EVOLUTION_RUBRIC;
-  const judgeModel = process.env.LOOP_EVOLUTION_JUDGE_MODEL;
-  if (evolutionId && (!fixture || !rubric || !judgeModel || !process.env.OPENCODE_API_KEY))
-    throw Error('Evolution requires fixture, rubric, judge model and OpenCode credentials');
-  const evolution = evolutionId && fixture && rubric && judgeModel
-    ? {
-        workflowId: evolutionId,
-        fixture,
-        minimumImprovement: 5,
-        history: openEvolutionHistory(databasePath),
-        propose: createEvolutionProposer(opencode),
-        evaluate: createEvolutionEvaluator(opencode, openCodeProvider({
-          apiKey: process.env.OPENCODE_API_KEY ?? '',
-          model: judgeModel,
-          baseUrl: process.env.LOOP_OPENCODE_BASE_URL,
-        }), rubric),
-      }
-    : undefined;
   const runtime = createRuntime(store, history, openScheduler(databasePath), artifacts, {
-    evolution,
+    evolution: configureEvolution(process.env, databasePath, opencode),
     collect,
     newsroom,
     skills,
     handoffs,
     memory,
     providers:
-      (process.env.LOOP_EXEC_PROVIDER ?? aiProvider) === 'opencode'
+      agentProvider === 'opencode'
         ? { opencode }
-        : (process.env.LOOP_EXEC_PROVIDER ?? aiProvider) === 'codex'
-          ? { codex: codex(true) }
+        : agentProvider === 'codex'
+          ? { codex: cliProvider(true) }
           : {},
+    capabilities,
+    secretNames: Object.keys(secretValues),
   });
   return { artifacts, handoffs, memory, runtime };
 }
@@ -150,11 +185,14 @@ export const app = createApp(
   (process.env.LOOP_PLANNER ?? aiProvider) === 'opencode'
     ? opencode
     : (process.env.LOOP_PLANNER ?? aiProvider) === 'codex'
-      ? codex(true)
+      ? cliProvider(true)
       : undefined,
   execution,
   hermes,
   skills,
   opencode,
   providerSettings,
+  capabilities,
+  agentProvider,
+  worker,
 );

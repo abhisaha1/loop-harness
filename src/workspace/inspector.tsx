@@ -20,6 +20,8 @@ export function JobInspector({
   setInstructions,
   nodes,
   skills,
+  capabilities,
+  executorSecrets,
   runEvents,
   currentRun,
   edges,
@@ -132,6 +134,8 @@ export function JobInspector({
                     <StepFields
                       node={active.data.spec}
                       skills={skills}
+                      capabilities={capabilities}
+                      secrets={executorSecrets}
                       change={(spec) =>
                         setNodes((items) =>
                           items.map((item) =>

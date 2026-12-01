@@ -5,6 +5,7 @@ export type SkillSummary = {
   id: string;
   name: string;
   description: string;
+  tools: string[];
   source: string;
   path: string;
   revision: string;
@@ -14,6 +15,25 @@ export type SkillListing = Omit<SkillSummary, 'id' | 'installedAt' | 'revision'>
   ref: string;
   revision: string;
 };
+export type ExecutorCapability = {
+  id: string;
+  name: string;
+  description: string;
+  tools: string[];
+  available: boolean;
+};
+
+export async function listExecutorCapabilities(): Promise<ExecutorCapability[]> {
+  const response = await fetch('/api/executor/capabilities');
+  if (!response.ok) throw Error('Unable to load executor capabilities');
+  return response.json();
+}
+
+export async function listExecutorSecrets(): Promise<string[]> {
+  const response = await fetch('/api/executor/secrets');
+  if (!response.ok) throw Error('Unable to load configured executor secrets');
+  return response.json();
+}
 
 export async function listSkills(): Promise<SkillSummary[]> {
   const response = await fetch('/api/skills');

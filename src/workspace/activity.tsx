@@ -30,10 +30,13 @@ export function ActivityPanel({
   const [learningDraft, setLearningDraft] = useState('');
   const [viewMessage, setViewMessage] = useState('');
   const [savingLearning, setSavingLearning] = useState(false);
+  const [loadedView, setLoadedView] = useState('');
 
   useEffect(() => {
     let current = true;
     setViewMessage('');
+    const viewKey = workflowId + ':' + tab;
+    if (loadedView !== viewKey) setLoadedView('');
     if (!workflowId || tab === 'Logs') {
       setHandoffs([]);
       setLearnings([]);
@@ -46,19 +49,30 @@ export function ActivityPanel({
       try {
         if (tab === 'Handoffs') {
           const data = await fetchHandoffs(workflowId);
-          if (current) setHandoffs(data);
+          if (current) {
+            setHandoffs(data);
+            setLoadedView(viewKey);
+          }
         }
         if (tab === 'Learnings') {
           const data = await fetchLearnings(workflowId);
-          if (current) setLearnings(data);
+          if (current) {
+            setLearnings(data);
+            setLoadedView(viewKey);
+          }
         }
         if (tab === 'Artifacts') {
           const data = await fetchArtifacts(workflowId);
-          if (current) setArtifacts(data);
+          if (current) {
+            setArtifacts(data);
+            setLoadedView(viewKey);
+          }
         }
       } catch (error) {
-        if (current)
+        if (current) {
           setViewMessage(error instanceof Error ? error.message : 'Unable to load this view');
+          setLoadedView(viewKey);
+        }
       }
     };
     void load();
@@ -134,6 +148,11 @@ export function ActivityPanel({
               </div>
             ))}
           </>
+        ) : workflowId && loadedView !== workflowId + ':' + tab ? (
+          <div className="flex items-center gap-2 px-5 py-5 text-xs text-muted" role="status">
+            <span className="inline-flex h-4 w-4 animate-spin rounded-full border-2 border-violet-400 border-t-transparent" />
+            Loading {tab.toLowerCase()}…
+          </div>
         ) : workflowId ? (
           <ActivityOutputs
             tab={tab}
@@ -141,6 +160,7 @@ export function ActivityPanel({
             handoffs={handoffs}
             learnings={learnings}
             artifacts={artifacts}
+            runs={runs}
             learningDraft={learningDraft}
             setLearningDraft={setLearningDraft}
             addLearning={addLearning}

@@ -32,9 +32,12 @@ export function EvolutionPanel({ workflowId, version }: { workflowId: string; ve
       if (pending) return;
       pending = true;
       try {
-        const response = await fetch('/api/workflows/' + encodeURIComponent(workflowId) + '/evolution', {
-          signal: controller.signal,
-        });
+        const response = await fetch(
+          '/api/workflows/' + encodeURIComponent(workflowId) + '/evolution',
+          {
+            signal: controller.signal,
+          },
+        );
         if (!response.ok) throw Error('History unavailable');
         const rows: Event[] = await response.json();
         if (!cancelled) {
@@ -75,11 +78,15 @@ export function EvolutionPanel({ workflowId, version }: { workflowId: string; ve
                 <strong>{event.decision.replaceAll('_', ' ')}</strong>
                 <span>{new Date(event.created).toLocaleString()}</span>
               </div>
-              <div>Version {event.version.slice(0, 8)}{event.promoted ? ' → ' + event.promoted.slice(0, 8) : ''}</div>
+              <div>
+                Version {event.version.slice(0, 8)}
+                {event.promoted ? ' → ' + event.promoted.slice(0, 8) : ''}
+              </div>
               {result?.before && result.after && (
                 <div>
                   Baseline {result.before.score}/100 · Candidate {result.after.score}/100
-                  {' · Checks: '}{result.after.passed ? 'passed' : 'failed'}
+                  {' · Checks: '}
+                  {result.after.passed ? 'passed' : 'failed'}
                 </div>
               )}
               {result?.reason && <div>{result.reason.replaceAll('_', ' ')}</div>}

@@ -1,7 +1,11 @@
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { workflow, type Workflow } from '../packages/shared/index';
-import { ensureEvolutionHistory, insertEvolutionEvent, type EvolutionEvent } from './evolution-history';
+import {
+  ensureEvolutionHistory,
+  insertEvolutionEvent,
+  type EvolutionEvent,
+} from './evolution-history';
 export function openVersions(path: string) {
   const db = new DatabaseSync(path);
   db.exec(
@@ -57,7 +61,8 @@ export function openVersions(path: string) {
         'INSERT INTO graph_heads VALUES(?,?) ON CONFLICT(workflow) DO UPDATE SET version=excluded.version',
       ).run(g.id, id);
       if (event) {
-        if (event.workflow !== g.id || event.version !== expected) throw new Error('Invalid evolution receipt');
+        if (event.workflow !== g.id || event.version !== expected)
+          throw new Error('Invalid evolution receipt');
         insertEvolutionEvent(db, { ...event, promoted: id });
       }
       db.exec('COMMIT');
@@ -79,8 +84,21 @@ export function openVersions(path: string) {
     if (!g) throw new Error('Unknown version');
     return activate(g, expected, atBoundary);
   }
-  function commitEvolution(graph: Workflow, expected: string, event: Omit<EvolutionEvent, 'promoted'>) {
+  function commitEvolution(
+    graph: Workflow,
+    expected: string,
+    event: Omit<EvolutionEvent, 'promoted'>,
+  ) {
     return writeVersion(graph, expected, true, true, event);
   }
-  return { get, head, list, activate, saveDraft, rollback, commitEvolution, close: () => db.close() };
+  return {
+    get,
+    head,
+    list,
+    activate,
+    saveDraft,
+    rollback,
+    commitEvolution,
+    close: () => db.close(),
+  };
 }

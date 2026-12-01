@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { declaredSkillTools } from './skill-tools';
 
 export type SkillSummary = {
   id: string;
   name: string;
   description: string;
+  tools: string[];
   source: string;
   path: string;
   revision: string;
@@ -15,7 +17,7 @@ export type SkillListing = Omit<SkillSummary, 'id' | 'installedAt' | 'revision'>
   ref: string;
   revision: string;
 };
-type StoredSkill = SkillSummary & { content: string; ref: string };
+type StoredSkill = Omit<SkillSummary, 'tools'> & { content: string; ref: string };
 type GithubResponse = {
   private?: boolean;
   default_branch?: string;
@@ -34,13 +36,19 @@ function repository(value: string) {
     throw Error('Enter a public GitHub repository URL');
   }
   const parts = url.pathname.split('/').filter(Boolean);
-  if (url.protocol !== 'https:' || url.hostname !== 'github.com' || parts.length !== 2)
+  if (url.protocol !== 'https:' || url.hostname !== 'github.com' || parts.length !== 2 || url.hash)
     throw Error('Use a public GitHub repository URL such as https://github.com/owner/repo');
   const owner = parts[0];
   const repo = parts[1].replace(/\.git$/, '');
   if (!/^[A-Za-z0-9_.-]{1,100}$/.test(owner) || !/^[A-Za-z0-9_.-]{1,100}$/.test(repo))
     throw Error('Invalid GitHub repository URL');
-  return { owner, repo };
+  const query = [...url.searchParams.keys()];
+  const ref = url.searchParams.get('ref')?.trim();
+  if (query.some((key) => key !== 'ref') || url.searchParams.getAll('ref').length > 1)
+    throw Error('Only the optional ref query parameter is supported');
+  if (ref && (ref.length > 200 || /[\u0000-\u0020]/.test(ref)))
+    throw Error('Invalid Git reference');
+  return { owner, repo, ref: ref || undefined };
 }
 
 async function githubJson(url: string): Promise<GithubResponse> {
@@ -61,15 +69,15 @@ function metadata(content: string, path: string) {
   };
   const name = field('name') || path.split('/').at(-2) || 'Installed skill';
   const description = field('description') || 'No description provided.';
-  return { name, description };
+  return { name, description, tools: declaredSkillTools(content) };
 }
 
 export function openSkillLibrary(directory: string) {
   async function browse(source: string): Promise<SkillListing[]> {
-    const { owner, repo } = repository(source);
+    const { owner, repo, ref: requestedRef } = repository(source);
     const root = await githubJson(`https://api.github.com/repos/${owner}/${repo}`);
     if (root.private) throw Error('Only public GitHub repositories are supported');
-    const ref = String(root.default_branch ?? 'main');
+    const ref = requestedRef ?? String(root.default_branch ?? 'main');
     const tree = await githubJson(
       `https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`,
     );
@@ -87,7 +95,7 @@ export function openSkillLibrary(directory: string) {
           if (doc.encoding === 'base64' && typeof doc.content === 'string')
             content = Buffer.from(doc.content.replace(/\s/g, ''), 'base64').toString('utf8');
         } catch {
-          // Keep the skill discoverable by its folder name when metadata can't be read.
+          content = '';
         }
         return {
           ...metadata(content, entry.path),
@@ -181,6 +189,7 @@ function summary(skill: StoredSkill): SkillSummary {
     id: skill.id,
     name: skill.name,
     description: skill.description,
+    tools: declaredSkillTools(skill.content),
     source: skill.source,
     path: skill.path,
     revision: skill.revision,

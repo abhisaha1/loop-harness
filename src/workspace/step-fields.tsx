@@ -1,14 +1,19 @@
 import { Input } from '../components/ui/input';
 import type { WorkflowNode } from './saved-graph';
+import { AgentStepFields } from './agent-step-fields';
 
 export function StepFields({
   node,
   change,
   skills = [],
+  capabilities = [],
+  secrets = [],
 }: {
   node: Exclude<WorkflowNode, { type: 'action' }>;
   change: (next: WorkflowNode) => void;
   skills?: { id: string; name: string }[];
+  capabilities?: { id: string; name: string; description: string; available: boolean }[];
+  secrets?: string[];
 }) {
   if (node.type === 'timer')
     return (
@@ -25,67 +30,13 @@ export function StepFields({
     );
   if (node.type === 'agent')
     return (
-      <>
-        <label className="block">
-          Agent provider
-          <select
-            className="mt-2 block w-full bg-sidebar"
-            value={node.provider}
-            onChange={(event) =>
-              change({ ...node, provider: event.target.value as typeof node.provider })
-            }
-          >
-            <option value="mock">Mock</option>
-            <option value="codex">Codex</option>
-            <option value="opencode">OpenCode</option>
-          </select>
-        </label>
-        <label className="block">
-          Installed skill
-          <select
-            className="mt-2 block w-full bg-sidebar"
-            value={node.skill ?? ''}
-            onChange={(event) => {
-              const skill = event.target.value;
-              const next = { ...node };
-              if (skill) next.skill = skill;
-              else delete next.skill;
-              change(next);
-            }}
-          >
-            <option value="">No skill</option>
-            {skills.map((skill) => (
-              <option key={skill.id} value={skill.id}>
-                {skill.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          Save agent output as artifact (optional)
-          <Input
-            className="mt-2"
-            value={node.artifactName ?? ''}
-            placeholder="result.json"
-            onChange={(event) => {
-              const artifactName = event.target.value.trim();
-              const next = { ...node };
-              if (artifactName) next.artifactName = artifactName;
-              else delete next.artifactName;
-              change(next);
-            }}
-          />
-          <span className="mt-1 block text-muted">
-            A .json filename requires valid JSON from the Agent. Later steps receive prior
-            summaries, artifacts, and matching workflow learnings.
-          </span>
-        </label>
-        {node.skill && !skills.some((skill) => skill.id === node.skill) && (
-          <p className="text-amber-300">
-            This skill is not installed on this Loop Harness instance.
-          </p>
-        )}
-      </>
+      <AgentStepFields
+        node={node}
+        change={change}
+        skills={skills}
+        capabilities={capabilities}
+        secrets={secrets}
+      />
     );
   const predicate = node.predicate;
   return (

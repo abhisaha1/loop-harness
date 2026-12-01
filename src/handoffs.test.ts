@@ -15,9 +15,11 @@ it('persists and refreshes selected handoffs across restart', () => {
     };
     let h = openHandoffs(path);
     h.save('w', 'r', 'j', value);
+    h.save('w', 'r', 'synthesize', { ...value, summary: 'second step' });
     h.close();
     h = openHandoffs(path);
     expect(h.get('w', 'r', 'j')).toEqual(value);
+    expect(h.list('w', 'r').map((item) => item.job)).toEqual(['j', 'synthesize']);
     expect(h.get('other', 'r', 'j')).toBeUndefined();
     h.save('w', 'r', 'j', { ...value, summary: 'refreshed summary' });
     expect(h.get('w', 'r', 'j')?.summary).toBe('refreshed summary');

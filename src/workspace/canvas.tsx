@@ -114,7 +114,13 @@ export function WorkflowCanvas({
             <Controls showInteractive={false} />
           </ReactFlow>
         </div>
-        {selectedWorkflow && <EvolutionPanel key={selectedWorkflow.graph.id} workflowId={selectedWorkflow.graph.id} version={version} />}
+        {selectedWorkflow && (
+          <EvolutionPanel
+            key={selectedWorkflow.graph.id}
+            workflowId={selectedWorkflow.graph.id}
+            version={version}
+          />
+        )}
       </section>
     </>
   );
