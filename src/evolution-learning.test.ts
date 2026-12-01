@@ -23,7 +23,7 @@ test('rejects a judge quote that appears only in startup input, never in step ou
     status: 'success' as const,
     summary: JSON.stringify({
       supported: true,
-      step: 'agent',
+      evidenceId: 'run-1',
       quote: 'It says 99 fixes.',
       reason: 'Claimed to match',
     }),
@@ -48,4 +48,34 @@ test('keeps verdict diagnostics readable without saving the raw response', async
   await expect(
     createLearningValidator({ run })(graph, evidence, AbortSignal.timeout(1000)),
   ).rejects.toThrow('The learning judge returned an incomplete or ambiguous JSON response.');
+});
+
+test('retries a malformed verdict and maps a replay evidence ID to its real step', async () => {
+  const evidence = {
+    ...learningEvidence('run', { id: 'l', body: 'It omits the fix count.' }, [
+      { ...log, state: 'succeeded', summary: 'Atlas shipped several fixes.' },
+    ]),
+    replay: {
+      input: 'Atlas shipped 12 fixes.',
+      outputs: [{ step: 'agent', output: 'Atlas shipped several fixes.' }],
+    },
+  };
+  const run = vi
+    .fn<import('./providers').Provider['run']>()
+    .mockResolvedValueOnce({ status: 'success', summary: '{"decision":"supported"}' })
+    .mockResolvedValueOnce({
+      status: 'success',
+      summary:
+        '{"supported":"true","evidenceId":"replay-1","quote":"Atlas shipped several fixes.","reason":"The replay input supplied a count."}',
+    });
+  await expect(
+    createLearningValidator({ run })(graph, evidence, AbortSignal.timeout(1000)),
+  ).resolves.toEqual({
+    supported: true,
+    source: 'fixture_replay',
+    step: 'agent',
+    quote: 'Atlas shipped several fixes.',
+    reason: 'The replay input supplied a count.',
+  });
+  expect(run).toHaveBeenCalledTimes(2);
 });
