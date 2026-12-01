@@ -1,3 +1,5 @@
+import { attachHandoff, mapHandoff, preserveHandoffs } from './handoff/review-change';
+import { connectionDiff } from './improvements/connection-diff';
 import { markdownReport, useMarkdownReport } from './improvements/output-format';
 import { addAgent, insertAgent, splitAgent } from './improvements/agent-structure';
 import { z } from 'zod';
@@ -53,15 +55,14 @@ export const reviewChange = z.discriminatedUnion('kind', [
   moveStep,
   splitStep,
   changeHandoff,
+  mapHandoff,
   reviseSkill,
   switchAction,
   addAction,
   requestAccess,
   markdownReport,
 ]);
-
 export type ReviewChange = z.infer<typeof reviewChange>;
-
 export function validateReviewChange(
   graph: Workflow,
   input: unknown,
@@ -77,6 +78,7 @@ export function validateReviewChange(
   let connector: ConnectorChangePreview | undefined;
   let skill: ReturnType<typeof reviseWorkflowSkill>['preview'] | undefined;
   let handoff: ReturnType<typeof changeWorkflowHandoff>['preview'] | undefined;
+  let mappedHandoff: ReturnType<typeof attachHandoff>['preview'] | undefined;
   let requirement: ReturnType<typeof accessRequirement> | undefined;
   let updated = graph;
   const replace = (node: Workflow['nodes'][number]) => ({
@@ -125,6 +127,8 @@ export function validateReviewChange(
         },
       ],
     };
+  } else if (change.kind === 'map_handoff') {
+    ({ updated, preview: mappedHandoff } = attachHandoff(graph, change));
   } else if (change.kind === 'request_access') {
     requirement = accessRequirement(change, catalog);
   } else if (change.kind === 'move_step') {
@@ -164,14 +168,12 @@ export function validateReviewChange(
     }
   }
 
+  if (change.kind !== 'map_handoff') preserveHandoffs(graph, updated);
   const validated = workflow.safeParse(updated);
   if (!validated.success)
     throw new EvolutionFailure(
       'This suggestion would leave an invalid step, handoff, or workflow connection.',
     );
-  const key = (edge: Workflow['edges'][number]) => JSON.stringify([edge.from, edge.when, edge.to]);
-  const before = new Set(graph.edges.map(key));
-  const after = new Set(validated.data.edges.map(key));
   const changesInstructions = ['update_prompt', 'add_step', 'change_handoff'].includes(change.kind);
   return {
     graph: validated.data,
@@ -188,9 +190,8 @@ export function validateReviewChange(
       ...(skill && { skill }),
       ...(handoff && { handoff }),
       ...(requirement && { requirement }),
-      addedEdges: validated.data.edges.filter((edge) => !before.has(key(edge))),
-      removedEdges: graph.edges.filter((edge) => !after.has(key(edge))),
-      entry: graph.entry === updated.entry ? null : updated.entry,
+      ...(mappedHandoff && { mappedHandoff }),
+      ...connectionDiff(graph, validated.data),
     },
   };
 }

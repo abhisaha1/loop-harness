@@ -32,9 +32,11 @@ export function useWorkflowGraph(props: Props) {
     const nextEdges = source
       ? insertWorkflowStep(props.edges, source.id, job.id, conditional)
       : props.edges;
-    if (conditional && nextEdges.length === props.edges.length) {
+    if (source && nextEdges === props.edges) {
       props.setMessage(
-        'This condition already has true and false branches. Select one of its branch steps before adding another.',
+        conditional
+          ? 'This condition already has true and false branches. Select one of its branch steps before adding another.'
+          : 'Remove the mapped handoff before inserting a step on its connection.',
       );
       return;
     }

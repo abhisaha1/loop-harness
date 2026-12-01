@@ -1,3 +1,4 @@
+import { registerHandoffPreview } from './preview-handoff';
 import type { Hono } from 'hono';
 import type { openArtifacts } from '../artifacts';
 import type { openVersions } from '../versions';
@@ -24,6 +25,7 @@ export function registerRuntimeRoutes(
     runtime.testReview,
     runtime.promptRevision,
   );
+  registerHandoffPreview(app, runtime.previewHandoff);
   registerEvolutionSettingsRoutes(app, store, runtime.evolutionControls, runtime.latestLearning);
   app.get('/api/workflows/:id/evolution', (c) =>
     c.json(runtime.evolutionHistory(c.req.param('id'))),

@@ -1,3 +1,6 @@
+import type { Handoff } from '../../packages/shared/index';
+import { HandoffEditor } from './handoff-editor';
+import { edgeHandoff } from './handoff-edge';
 import { useState } from 'react';
 import { Button } from '../components/ui/button';
 import type { WorkspaceState } from './use-workspace';
@@ -5,7 +8,11 @@ import type { WorkspaceState } from './use-workspace';
 type Props = Pick<
   WorkspaceState,
   'active' | 'edges' | 'nodes' | 'selected' | 'connect' | 'removeEdge' | 'removeStep'
->;
+> & {
+  workflowId?: string;
+  runId?: string;
+  updateHandoff: (id: string, value: Handoff | undefined) => void;
+};
 
 export function StepConnections({
   active,
@@ -15,6 +22,9 @@ export function StepConnections({
   connect,
   removeEdge,
   removeStep,
+  workflowId,
+  runId,
+  updateHandoff,
 }: Props) {
   const [linkTarget, setLinkTarget] = useState('');
   const outgoing = edges.filter((edge) => edge.source === selected);
@@ -32,26 +42,43 @@ export function StepConnections({
     <>
       <section className="space-y-3 border-t border-border pt-4">
         <h3 className="font-medium text-foreground">Step connections</h3>
-        {outgoing.map((edge) => (
-          <div
-            key={edge.id}
-            className="flex items-center justify-between gap-2 rounded border border-border px-2 py-1.5"
-          >
-            <span className="truncate text-muted">
-              {conditional ? `${String(edge.label).toUpperCase()} → ` : 'Next → '}
-              {nodes.find((node) => node.id === edge.target)?.data.label ?? edge.target}
-            </span>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              aria-label="Remove link"
-              onClick={() => removeEdge(edge.id)}
-            >
-              Remove
-            </Button>
-          </div>
-        ))}
+        {outgoing.map((edge) => {
+          const receiver = nodes.find((node) => node.id === edge.target);
+          const sender = active?.data.spec?.type ?? 'agent';
+          const canMap =
+            (sender === 'agent' || sender === 'action') &&
+            receiver &&
+            (receiver.data.spec?.type ?? 'agent') === 'agent';
+          return (
+            <div key={edge.id} className="rounded border border-border">
+              <div className="flex items-center justify-between gap-2 px-2 py-1.5">
+                <span className="truncate text-muted">
+                  {conditional ? `${String(edge.label).toUpperCase()} → ` : 'Next → '}
+                  {receiver?.data.label ?? edge.target}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  aria-label="Remove link"
+                  onClick={() => removeEdge(edge.id)}
+                >
+                  Remove
+                </Button>
+              </div>
+              {canMap && (
+                <HandoffEditor
+                  from={edge.source}
+                  to={edge.target}
+                  workflowId={workflowId}
+                  runId={runId}
+                  current={edgeHandoff(edge)}
+                  onChange={(value) => updateHandoff(edge.id, value)}
+                />
+              )}
+            </div>
+          );
+        })}
         <label className="block text-muted">
           Connect to
           <select

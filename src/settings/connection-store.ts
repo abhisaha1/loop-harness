@@ -11,6 +11,7 @@ const roles = z
     execution: assignment,
     judge: assignment,
     summarizer: assignment.optional(),
+    handoffMapper: assignment.optional(),
   })
   .strict();
 const connection = z
@@ -24,7 +25,7 @@ const connection = z
 
 export const openCodeBase = 'https://opencode.ai/inference/openai/v1';
 export type ConnectionRole = keyof z.infer<typeof roles>;
-export type DefaultConnectionRole = Exclude<ConnectionRole, 'summarizer'>;
+export type DefaultConnectionRole = Exclude<ConnectionRole, 'summarizer' | 'handoffMapper'>;
 
 export function openConnectionStore(path: string, allowed: string) {
   const db = new DatabaseSync(path);

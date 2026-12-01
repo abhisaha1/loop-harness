@@ -8,19 +8,29 @@ import { Textarea } from '../components/ui/textarea';
 import type { WorkspaceState } from './use-workspace';
 import { StepConnections } from './step-connections';
 import { connectWorkflowSteps } from './graph-editing';
+import { finishedRunId } from './handoff-api';
 import type { WorkflowNode } from './saved-graph';
 
 export function StepEditor({ inspect, active, selectedWorkflow, ...workspace }: WorkspaceState) {
   if (!inspect || !active || selectedWorkflow?.archived) return null;
-  return <Editor key={active.id} step={active} workspace={workspace} />;
+  return (
+    <Editor
+      key={active.id}
+      step={active}
+      workspace={workspace}
+      workflowId={selectedWorkflow?.graph.id}
+    />
+  );
 }
 
 function Editor({
   step,
   workspace,
+  workflowId,
 }: {
   step: NonNullable<WorkspaceState['active']>;
   workspace: Omit<WorkspaceState, 'inspect' | 'active' | 'selectedWorkflow'>;
+  workflowId?: string;
 }) {
   const {
     instructions,
@@ -34,6 +44,7 @@ function Editor({
     setInspect,
     setMessage,
     removeStep,
+    currentRun,
   } = workspace;
   const dialog = useRef<HTMLDialogElement>(null);
   const [label, setLabel] = useState(step.data.label);
@@ -46,6 +57,7 @@ function Editor({
     dialog.current?.showModal();
   }, []);
 
+  const runId = finishedRunId(currentRun, workflowId);
   const close = () => dialog.current?.close();
   function save() {
     if (remove) {
@@ -143,6 +155,15 @@ function Editor({
               )}
               <StepConnections
                 active={step}
+                workflowId={workflowId}
+                runId={runId}
+                updateHandoff={(id, handoff) =>
+                  changeEdges((items) =>
+                    items.map((edge) =>
+                      edge.id === id ? { ...edge, data: { ...edge.data, handoff } } : edge,
+                    ),
+                  )
+                }
                 selected={step.id}
                 nodes={nodes}
                 edges={edges}

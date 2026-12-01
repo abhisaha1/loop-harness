@@ -10,6 +10,7 @@ const roleLabels = {
   execution: 'Agent execution',
   judge: 'Evolution judging',
   summarizer: 'Context summarizer',
+  handoffMapper: 'Handoff mapper',
 };
 
 export function ProviderSettings() {
@@ -90,7 +91,7 @@ export function ProviderSettings() {
                 onChange={(event) => setRoles({ ...roles, [role]: event.target.value })}
               >
                 <option value="">
-                  {role === 'summarizer'
+                  {role === 'summarizer' || role === 'handoffMapper'
                     ? 'Off'
                     : role === 'judge'
                       ? 'Use execution connection'
@@ -105,8 +106,8 @@ export function ProviderSettings() {
             </label>
           ))}
           <p className="text-sm text-muted">
-            The optional summarizer receives selected run excerpts only when the review evidence
-            exceeds 12,000 characters.
+            The context summarizer runs on large reviews. The Handoff mapper runs only on
+            connections configured to extract fields from text.
           </p>
           <Button disabled={busy} onClick={() => void saveRoles()}>
             Save defaults

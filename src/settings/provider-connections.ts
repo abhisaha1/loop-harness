@@ -73,6 +73,16 @@ export function providerConnections(
       },
     };
   }
+  function optional(role: 'handoffMapper') {
+    const id = connections.assigned(role);
+    const item = id && configured(id);
+    if (!item || !item.model || (item.requiresKey && source(item.id) === 'missing')) return;
+    try {
+      return open(item.id);
+    } catch {
+      return;
+    }
+  }
   function list() {
     return [configured('opencode')!, ...connections.list()].map(({ baseUrl, ...item }) => ({
       ...item,
@@ -88,6 +98,7 @@ export function providerConnections(
     live,
     available,
     list,
+    optional,
     keyId,
   };
 }

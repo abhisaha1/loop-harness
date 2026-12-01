@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { id, text } from './primitives';
+import { handoff } from './handoff';
 export const node = z.discriminatedUnion('type', [
   z.object({
     id,
@@ -56,4 +57,5 @@ export const edge = z.object({
   from: id,
   to: id,
   when: z.enum(['always', 'true', 'false']).default('always'),
+  handoff: handoff.optional(),
 });

@@ -1,3 +1,4 @@
+import { savedGraphToEdges } from './handoff-edge';
 import { useState } from 'react';
 import { useNodesState, useEdgesState } from '@xyflow/react';
 import type { Workflow } from '../../packages/shared/index';
@@ -50,16 +51,7 @@ export function useWorkspace(settingsOpen = false) {
     setMetric(g.metric);
     setName(g.goal.slice(0, 45));
     setNodes(savedGraphToNodes(g));
-    setEdges(
-      g.edges.map((edge, i) => ({
-        id: String(i),
-        source: edge.from,
-        sourceHandle: 'source-right',
-        target: edge.to,
-        targetHandle: 'target-left',
-        label: edge.when === 'always' ? undefined : edge.when,
-      })),
-    );
+    setEdges(savedGraphToEdges(g));
     setInstructions(
       Object.fromEntries(g.nodes.map((n) => [n.id, n.type === 'agent' ? n.instructions : ''])),
     );

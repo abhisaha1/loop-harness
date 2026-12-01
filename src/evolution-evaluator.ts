@@ -13,14 +13,17 @@ export type FixtureReplay = {
 };
 
 export function isTextOnlyExperiment(graph: Workflow) {
-  return graph.nodes.every(
-    (node) =>
-      node.type === 'agent' &&
-      node.provider === 'opencode' &&
-      !node.skill &&
-      !node.artifactName &&
-      !node.capabilities?.length &&
-      !node.secrets?.length,
+  return (
+    !graph.edges.some((edge) => edge.handoff) &&
+    graph.nodes.every(
+      (node) =>
+        node.type === 'agent' &&
+        node.provider === 'opencode' &&
+        !node.skill &&
+        !node.artifactName &&
+        !node.capabilities?.length &&
+        !node.secrets?.length,
+    )
   );
 }
 

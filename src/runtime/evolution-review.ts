@@ -1,3 +1,4 @@
+import { previewRecordedHandoff, recordedHandoffInput } from '../handoff/recorded';
 import type { ReviewSummarizer } from '../improvements/review-summarizer';
 import type { PromptSnapshot } from '../settings/prompts';
 import type { openArtifacts } from '../artifacts';
@@ -27,6 +28,7 @@ export function recordedRunReviewer(
     memory?: ReturnType<typeof openMemory>;
     evolution?: EvolutionControls;
     provider?: Provider;
+    handoffMapper?: () => Provider | undefined;
     resources: (
       graph: NonNullable<ReturnType<ReturnType<typeof openVersions>['get']>>,
     ) => Promise<ReviewResources>;
@@ -76,7 +78,24 @@ export function recordedRunReviewer(
       .then((catalog) =>
         reviewRecordedRun(provider, graph, run.id, evidence, signal, catalog, prompts, summarize),
       )
-      .then((review) => {
+      .then(async (review) => {
+        const mapping = review.recommendation?.preview.mappedHandoff;
+        if (mapping) {
+          const input = recordedHandoffInput(history, artifacts, id, run.id, mapping.from);
+          mapping.sample = input
+            ? await previewRecordedHandoff(
+                input,
+                mapping.handoff,
+                signal,
+                mapping.handoff.mode === 'extract' ? options.handoffMapper?.() : undefined,
+                prompts,
+              )
+            : {
+                source: 'Recorded output',
+                sample: '',
+                error: 'The sending step has no recorded output in this run.',
+              };
+        }
         if (signal.aborted)
           throw new ReviewRequestError('The review timed out or was cancelled.', 409);
         if (versions.head(id) !== version)

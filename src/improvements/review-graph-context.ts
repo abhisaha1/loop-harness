@@ -52,6 +52,14 @@ export function reviewGraphContext(
         },
       };
     }),
-    edges: graph.edges,
+    edges: graph.edges.map(({ handoff, ...edge }) => ({
+      ...edge,
+      ...(handoff && {
+        handoff: {
+          mode: handoff.mode,
+          fields: handoff.fields.map(({ name, type }) => ({ name, type })),
+        },
+      }),
+    })),
   };
 }

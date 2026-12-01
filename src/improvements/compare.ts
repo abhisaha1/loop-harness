@@ -25,6 +25,7 @@ export async function compareImprovement(options: {
   configuredFixture: string;
   judge: Provider;
   executor?: Provider;
+  handoffMapper?: () => Provider | undefined;
   skill: (id: string) => Promise<string | undefined>;
   prompts?: PromptSnapshot;
   signal: AbortSignal;

@@ -172,6 +172,7 @@ function configureRuntime() {
     prompts,
     reviewProvider: providers.live('judge'),
     summarizeReview: instanceSettings.summarizeReview,
+    handoffMapper: () => providers.optional('handoffMapper'),
     capabilities,
     secretNames: () => credentials.scripts().map(({ name }) => name),
   });
