@@ -1,3 +1,4 @@
+import { serializeEdge } from './handoff-edge';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Edge } from '@xyflow/react';
 import { workflow } from '../../packages/shared/index';
@@ -46,11 +47,7 @@ export function createWorkflowActions(state: Props) {
           state.nodes.find((node) => node.id === state.selectedWorkflow?.graph.entry)?.id ??
           state.nodes[0]?.id,
         nodes: state.nodes.map((node) => serializeJob(node, state.instructions[node.id])),
-        edges: state.edges.map((edge) => ({
-          from: edge.source,
-          to: edge.target,
-          when: edge.label === 'true' || edge.label === 'false' ? edge.label : 'always',
-        })),
+        edges: state.edges.map(serializeEdge),
       });
       const item = expectedVersion
         ? await saveWorkflowVersion(workflowId, expectedVersion, graph)

@@ -17,6 +17,7 @@ export function improvementTester(options: {
   evolution?: EvolutionControls;
   provider?: Provider;
   executor?: Provider;
+  handoffMapper?: () => Provider | undefined;
   skill: (id: string) => Promise<string | undefined>;
   snapshot?: () => PromptSnapshot;
   resources: (graph: Workflow) => Promise<ReviewResources>;
@@ -107,6 +108,7 @@ export function improvementTester(options: {
         rubric,
         judge,
         executor: options.executor,
+        handoffMapper: options.handoffMapper,
         skill: options.skill,
         prompts,
         signal,

@@ -1,3 +1,4 @@
+import { edgeHandoff } from './handoff-edge';
 import { addEdge, type Connection, type Edge } from '@xyflow/react';
 import { createId } from './create-id';
 type Handles = Partial<Pick<Connection, 'sourceHandle' | 'targetHandle'>>;
@@ -41,6 +42,7 @@ export function insertWorkflowStep(
   }
   const previous = outgoing[0];
   if (!previous) return addEdge({ id: createId(), source, target, ...sideHandles() }, edges);
+  if (edgeHandoff(previous)) return edges;
   const redirected = edges.map((edge) =>
     edge.id === previous.id ? { ...edge, target, targetHandle: 'target-left' } : edge,
   );

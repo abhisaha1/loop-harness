@@ -25,6 +25,7 @@ export async function compareImprovement(options: {
   configuredFixture: string;
   judge: Provider;
   executor?: Provider;
+  handoffMapper?: () => Provider | undefined;
   skill: (id: string) => Promise<string | undefined>;
   prompts?: PromptSnapshot;
   signal: AbortSignal;
@@ -61,7 +62,7 @@ export async function compareImprovement(options: {
           rubric,
           fixture: fixture.input,
           output: replay.output,
-          trace: replay.trace,
+          trace: judgeTrace(replay.trace),
         }),
       signal,
     );
@@ -98,4 +99,24 @@ export async function compareImprovement(options: {
       delta(regression) >= 0,
     stamp: replayStamp(candidate, rubric, options.configuredFixture, prompts?.revision ?? 0),
   };
+}
+
+function judgeTrace(trace: { step: string; state: string; output: string }[]) {
+  // The terminal result already travels in the top-level output field.
+  const intermediate = trace.slice(0, -1);
+  let remaining = 2400;
+  const compact = intermediate.map(({ step, state }) => ({
+    step,
+    state,
+    output: undefined as string | undefined,
+  }));
+  const shown = new Set<string>();
+  for (let index = intermediate.length - 1; index >= 0 && remaining > 0; index--) {
+    const output = intermediate[index].output.slice(0, Math.min(800, remaining));
+    if (!output || shown.has(output)) continue;
+    shown.add(output);
+    compact[index].output = output;
+    remaining -= output.length;
+  }
+  return compact;
 }

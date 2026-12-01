@@ -1,3 +1,4 @@
+import { edgeHandoff } from './handoff-edge';
 import type { WorkspaceState } from './use-workspace';
 import { useState } from 'react';
 import { stepStates } from './run-status';
@@ -76,7 +77,7 @@ export function WorkflowCanvas({
                 executionState: status.get(node.id),
               },
             }))}
-            edges={edges}
+            edges={edges.map((edge) => (edgeHandoff(edge) ? { ...edge, label: 'Handoff' } : edge))}
             nodeTypes={nodeTypes}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
@@ -87,6 +88,11 @@ export function WorkflowCanvas({
             onNodeClick={(_, n) => {
               setSelected(n.id);
               if (!archived) setInspect(true);
+            }}
+            onEdgeClick={(_, edge) => {
+              if (archived || !edgeHandoff(edge)) return;
+              setSelected(edge.source);
+              setInspect(true);
             }}
             fitView
             fitViewOptions={{ padding: 0.22, maxZoom: 1 }}

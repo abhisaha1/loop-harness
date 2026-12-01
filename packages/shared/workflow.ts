@@ -23,6 +23,18 @@ export const workflow = z
       const n = w.nodes.find((n) => n.id === e.from);
       if (n?.type === 'condition' ? e.when === 'always' : e.when !== 'always')
         fail('Invalid edge predicate');
+      if (e.handoff) {
+        const receiver = w.nodes.find((node) => node.id === e.to);
+        if (
+          (n?.type !== 'agent' && n?.type !== 'action') ||
+          receiver?.type !== 'agent' ||
+          e.to === w.entry ||
+          e.to === e.from
+        )
+          fail('A mapped handoff must connect an output step to a downstream agent.');
+        else if (receiver.handoffFrom && receiver.handoffFrom !== e.from)
+          fail('The agent is pinned to a different handoff source.');
+      }
       const key = e.from + ':' + e.when;
       if (seen.has(key)) fail('Parallel edges unsupported');
       seen.add(key);

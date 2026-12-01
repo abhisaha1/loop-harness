@@ -1,28 +1,19 @@
 import { improvementOperations } from './improvements/review-instructions';
-import { reviewAction } from './connectors/review-actions';
+import { prepareReviewContext, reviewFocus } from './improvements/review-context';
+import { reviewGraphContext } from './improvements/review-graph-context';
+import type { ReviewSummarizer } from './improvements/review-summarizer';
 import { promptText, type PromptSnapshot } from './settings/prompts';
 import { z } from 'zod';
 import type { Workflow } from '../packages/shared/index';
-import {
-  reviewExcerpts,
-  type EvidenceContext,
-  type recordedReviewEvidence,
-} from './evolution-review-evidence';
+import { type EvidenceContext, type recordedReviewEvidence } from './evolution-review-evidence';
 import {
   EvolutionFailure,
   EvolutionResponseFormatError,
   readEvolutionResponse,
 } from './evolution-response';
 import type { Provider } from './providers';
-import { redactInput } from './redact-input';
 import { reviewChange, validateReviewChange } from './evolution-review-change';
-import { reviewAgentSettings } from './evolution-review-settings';
-import {
-  describeReviewResources,
-  emptyReviewResources,
-  resourcesForReview,
-  type ReviewResources,
-} from './evolution-review-resources';
+import { emptyReviewResources, type ReviewResources } from './evolution-review-resources';
 
 const reasonLimit = 2400;
 const reviewFormat =
@@ -46,26 +37,10 @@ export async function reviewRecordedRun(
   signal: AbortSignal,
   catalog: ReviewResources = emptyReviewResources,
   prompts?: PromptSnapshot,
+  summarize?: ReviewSummarizer,
 ) {
-  const maxInstructions = Math.min(2400, Math.floor(8000 / graph.nodes.length));
-  const nodes = graph.nodes.map((node) =>
-    node.type === 'agent'
-      ? {
-          id: node.id,
-          type: node.type,
-          settings: reviewAgentSettings(node),
-          instructions: redactInput(node.instructions).slice(0, maxInstructions),
-          handoffFrom: node.handoffFrom,
-          localSkillRevision: node.skillRevision && {
-            mode: node.skillRevision.mode,
-            instructions: redactInput(node.skillRevision.instructions).slice(0, 1000),
-          },
-        }
-      : node.type === 'action'
-        ? reviewAction(node)
-        : { id: node.id, type: node.type },
-  );
-  const excerpts = reviewExcerpts(evidence.sources);
+  const context = await prepareReviewContext(graph, runId, evidence, signal, prompts, summarize);
+  const graphContext = reviewGraphContext(graph, catalog, reviewFocus(graph, evidence));
   const prompt =
     promptText('review', prompts) +
     ' ' +
@@ -75,28 +50,15 @@ export async function reviewRecordedRun(
     'Sources are excerpts. A clipped excerpt or a saved output at its capture limit cannot establish that the original output ended there or omitted later items. Only claim an omission when the evidence establishes it independently. ' +
     reviewFormat +
     ' A recommendation has an evidenceId copied from the sources and a change. Do not copy or paraphrase the source into a quote field. For prompt updates use {kind:"update_prompt",step,instructions}. To insert an agent use {kind:"add_step",step,before?,after?,instructions,skill?,capabilities?,downstreamInstructions?} with exactly one insertion point and a unique short ID. Inserting before the entry makes the new step the entry. When inserting before an agent, use downstreamInstructions to have that agent consume the new step’s handoff. To remove an agent that does not save an artifact, use {kind:"delete_step",step}. ' +
-    'Do not claim the recommendation was executed or improved a measured score.\n' +
-    JSON.stringify({
-      goal: graph.goal,
-      metric: graph.metric,
-      resources: describeReviewResources(resourcesForReview(graph, catalog)),
-      accessRequests: catalog.capabilities.map(({ id, name, available }) => ({
-        key: id,
-        name,
-        available,
-      })),
-      nodes,
-      edges: graph.edges,
-      sources: excerpts,
-      learnings: evidence.learnings,
-    });
+    'Use the summary as a lead and verify it against the original excerpts. Cite only the supplied excerpts. Do not claim the recommendation was executed or improved a measured score.\n' +
+    JSON.stringify({ ...graphContext, ...context });
   async function check(input: string) {
     const review = readEvolutionResponse(
       await provider.run(input, signal),
       verdict,
       'The recorded run reviewer',
     );
-    const source = excerpts.find((item) => item.id === review.recommendation?.evidenceId);
+    const source = context.sources.find((item) => item.id === review.recommendation?.evidenceId);
     if (review.recommendation && !source)
       throw new EvolutionResponseFormatError(
         'The reviewer selected an evidence ID that is not in the recorded run.',

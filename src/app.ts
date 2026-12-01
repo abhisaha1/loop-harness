@@ -171,6 +171,8 @@ function configureRuntime() {
       id === 'codex' ? execDefault === 'codex' : executionProvider() === 'opencode',
     prompts,
     reviewProvider: providers.live('judge'),
+    summarizeReview: instanceSettings.summarizeReview,
+    handoffMapper: () => providers.optional('handoffMapper'),
     capabilities,
     secretNames: () => credentials.scripts().map(({ name }) => name),
   });

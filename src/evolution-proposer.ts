@@ -35,6 +35,8 @@ export function createEvolutionProposer(provider: Provider, prompts?: PromptSnap
     const proposal = readEvolutionResponse(result, mutationProposal, 'The optimizer');
     if (proposal.baseVersion !== version)
       throw new EvolutionFailure('The optimizer used a stale workflow version.');
+    if (proposal.edges.some((edge) => edge.handoff))
+      throw new EvolutionFailure('Map handoffs through a recorded run review.');
     const allowed = new Set(
       graph.nodes.flatMap((node) => (node.type === 'agent' ? [node.provider] : [])),
     );

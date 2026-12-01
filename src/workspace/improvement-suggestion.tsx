@@ -1,3 +1,4 @@
+import { HandoffSample } from './handoff-preview';
 import type { SavedRecordedReview } from '../evolution-review';
 export function ImprovementSuggestion({
   suggestion,
@@ -42,6 +43,16 @@ export function ImprovementSuggestion({
           Handoff for {preview.handoff.step} · {preview.handoff.previous ?? 'All preceding steps'} →{' '}
           {preview.handoff.source}
         </p>
+      )}
+      {preview.mappedHandoff && (
+        <section className="space-y-2">
+          <p className="text-muted">
+            {preview.mappedHandoff.handoff.fields
+              .map((field) => field.name + ' (' + field.type + ')')
+              .join(', ')}
+          </p>
+          {preview.mappedHandoff.sample && <HandoffSample preview={preview.mappedHandoff.sample} />}
+        </section>
       )}
       {preview.skill && (
         <section className="space-y-2">
@@ -151,6 +162,8 @@ function describeChange(change: NonNullable<SavedRecordedReview['recommendation'
       return 'Split ' + change.step + ' and add ' + change.firstStep;
     case 'change_handoff':
       return 'Change handoff for ' + change.step;
+    case 'map_handoff':
+      return 'Map handoff from ' + change.from + ' to ' + change.to;
     case 'revise_skill':
       return 'Revise the skill used by ' + change.step;
     case 'configure_agents':

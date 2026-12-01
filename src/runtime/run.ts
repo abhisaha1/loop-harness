@@ -1,5 +1,5 @@
 import type { PromptSnapshot } from '../settings/prompts';
-import { agentArtifactContext } from '../agent-artifact';
+import { runArtifactReader } from '../execution/run-artifacts';
 import type { Workflow } from '../../packages/shared/index';
 import { start, step, type Cursor } from '../engine';
 import { completeIteration, initialLoop, type LoopState } from '../loop';
@@ -32,6 +32,7 @@ export async function executeClaim(
   artifacts?: ReturnType<typeof openArtifacts>,
   capabilities?: CapabilityRegistry,
   prompts?: PromptSnapshot,
+  handoffMapper?: () => Provider | undefined,
 ) {
   let cursor = storedCursor ?? start(graph, version);
   if (prompts) cursor = { ...cursor, promptRevision: prompts.revision };
@@ -55,20 +56,27 @@ export async function executeClaim(
         resolveSkill,
         searchLearnings: (query) =>
           (memory?.search(graph.id, query, 5) ?? []).map((row) => String(row.body)),
-        readArtifacts: (ids) =>
-          ids.flatMap((id) => {
-            const artifact = artifacts?.get(graph.id, id);
-            if (!artifact || artifact.metadata.run !== claim.id) return [];
-            return [
-              {
-                name: String(artifact.metadata.name),
-                content: agentArtifactContext(
-                  String(artifact.metadata.media),
-                  artifact.bytes.toString('utf8'),
-                ),
-              },
-            ];
-          }),
+        readArtifacts: runArtifactReader((id) => artifacts?.get(graph.id, id), claim.id),
+        handoffMapper,
+        recordMappedHandoff: (inputNodeId, from, mapped) =>
+          history.record(
+            claim.id,
+            {
+              nodeId: inputNodeId,
+              occurredAt: Date.now(),
+              state: 'handoff',
+              summary: redactInput(
+                'Handoff from ' +
+                  from +
+                  ' · Fields: ' +
+                  Object.keys(mapped.values).join(', ') +
+                  (mapped.evidence ? ' · Evidence: ' + JSON.stringify(mapped.evidence) : ''),
+              ).slice(0, 1000),
+              artifacts: [],
+            },
+            'running',
+            inputNodeId,
+          ),
         recordAgentInput: (inputNodeId, input) =>
           history.record(
             claim.id,

@@ -1,3 +1,4 @@
+import { handoffTools } from './handoff-tools';
 import { improvementTester } from './test-improvement';
 import type { openPromptStore } from '../settings/prompt-store';
 import type { Workflow } from '../../packages/shared/index';
@@ -40,6 +41,8 @@ export function createRuntime(
     canUseProvider?: (id: 'codex' | 'opencode') => boolean;
     prompts?: ReturnType<typeof openPromptStore>;
     reviewProvider?: Provider;
+    handoffMapper?: () => Provider | undefined;
+    summarizeReview?: Parameters<typeof recordedRunReviewer>[1];
   } = {},
 ) {
   const actions = createActions(artifacts, options.collect, options.newsroom);
@@ -83,6 +86,7 @@ export function createRuntime(
         artifacts,
         options.capabilities,
         prompts,
+        options.handoffMapper,
       )
         .catch(() => {
           queue.transition(claim.id, claim.lease, 'blocked');
@@ -135,11 +139,8 @@ export function createRuntime(
     tick();
     return run;
   }
-  const reviewResources = reviewResourcesFor(
-    options.skills,
-    options.capabilities,
-    actions.capabilities,
-  );
+  const { skills, capabilities } = options;
+  const reviewResources = reviewResourcesFor(skills, capabilities, actions.capabilities);
   const reviewServices = {
     resources: reviewResources,
     versions,
@@ -148,12 +149,11 @@ export function createRuntime(
     memory: options.memory,
     evolution: options.evolution,
     provider: options.reviewProvider ?? options.providers?.opencode,
+    handoffMapper: options.handoffMapper,
     snapshot: options.prompts?.snapshot,
     busy: () => Boolean(active) || closed,
     reserve(work: Promise<unknown>) {
-      const release = () => {
-        active = undefined;
-      };
+      const release = () => (active = undefined);
       active = work.then(release, release);
     },
   };
@@ -161,8 +161,9 @@ export function createRuntime(
   return {
     evolutionHistory: (id: string) => options.evolution?.history.list(id) ?? [],
     evolutionControls: options.evolution,
-    review: recordedRunReviewer(reviewServices),
+    review: recordedRunReviewer(reviewServices, options.summarizeReview),
     reviewResources,
+    previewHandoff: handoffTools(reviewServices),
     testReview: improvementTester({
       ...reviewServices,
       executor: options.providers?.opencode,

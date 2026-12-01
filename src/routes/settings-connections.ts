@@ -28,6 +28,8 @@ export function registerConnectionRoutes(
         planner: connections.assigned('planner') ?? '',
         execution: connections.assigned('execution') ?? '',
         judge: connections.assigned('judge') ?? '',
+        summarizer: connections.assigned('summarizer') ?? '',
+        handoffMapper: connections.assigned('handoffMapper') ?? '',
       },
     }),
   );

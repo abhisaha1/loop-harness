@@ -10,6 +10,8 @@ const roles = z
     planner: assignment,
     execution: assignment,
     judge: assignment,
+    summarizer: assignment.optional(),
+    handoffMapper: assignment.optional(),
   })
   .strict();
 const connection = z
@@ -23,6 +25,7 @@ const connection = z
 
 export const openCodeBase = 'https://opencode.ai/inference/openai/v1';
 export type ConnectionRole = keyof z.infer<typeof roles>;
+export type DefaultConnectionRole = Exclude<ConnectionRole, 'summarizer' | 'handoffMapper'>;
 
 export function openConnectionStore(path: string, allowed: string) {
   const db = new DatabaseSync(path);
@@ -43,7 +46,7 @@ export function openConnectionStore(path: string, allowed: string) {
       .get(name);
     return row ? String(row.connection) : undefined;
   }
-  function role(name: ConnectionRole) {
+  function role(name: DefaultConnectionRole) {
     return assigned(name) ?? (name === 'judge' ? assigned('execution') : undefined) ?? 'opencode';
   }
   function list() {
@@ -87,6 +90,7 @@ export function openConnectionStore(path: string, allowed: string) {
     const value = roles.parse(input);
     transaction(db, () => {
       for (const [name, id] of Object.entries(value)) {
+        if (id === undefined) continue;
         if (!id) {
           db.prepare('DELETE FROM provider_connection_roles WHERE role=?').run(name);
           continue;

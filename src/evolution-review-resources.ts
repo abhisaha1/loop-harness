@@ -47,18 +47,39 @@ export function resourcesForReview(graph: Workflow, resources: ReviewResources) 
   };
 }
 
-export function describeReviewResources(resources: ReviewResources) {
+export function describeReviewResources(
+  resources: ReviewResources,
+  preferred: Set<string>,
+  query: string,
+) {
+  const terms = new Set(query.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []);
+  const scored = resources.skills.map((skill) => ({
+    skill,
+    score: [
+      ...new Set((skill.name + ' ' + skill.description).toLowerCase().match(/[a-z0-9]{4,}/g)),
+    ].filter((word) => terms.has(word)).length,
+  }));
+  scored.sort(
+    (a, b) =>
+      Number(preferred.has(b.skill.id)) - Number(preferred.has(a.skill.id)) || b.score - a.score,
+  );
   return {
-    skills: resources.skills.slice(0, 40).map(({ id, name, description, tools }) => ({
+    skills: scored.slice(0, 10).map(({ skill: { id, name, description, tools } }, index) => ({
       id,
       name: redactInput(name),
-      description: redactInput(description).slice(0, 280),
-      tools,
-      ...(resources.skillContent?.[id] && {
-        currentExcerpt: redactInput(resources.skillContent[id]).slice(0, 1000),
-      }),
+      description: redactInput(description).slice(0, 160),
+      tools: tools.slice(0, 16),
+      ...(index < 3 &&
+        preferred.has(id) &&
+        resources.skillContent?.[id] && {
+          currentExcerpt: redactInput(resources.skillContent[id]).slice(0, 500),
+        }),
     })),
-    capabilities: resources.capabilities,
+    capabilities: resources.capabilities.slice(0, 12).map(({ id, name, tools }) => ({
+      id,
+      name: redactInput(name).slice(0, 100),
+      tools: tools.slice(0, 16),
+    })),
     actions: resources.actions ?? [],
   };
 }

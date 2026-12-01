@@ -51,12 +51,16 @@ test('replays a stale connector snapshot and checks the fresh branch without a l
   });
   const judge: Provider = {
     async run(prompt) {
-      if (prompt.includes('Score this replay'))
+      if (prompt.includes('Score this replay')) {
+        const payload = JSON.parse(prompt.slice(prompt.indexOf('\n{') + 1));
+        expect(payload.output).toMatch(/finalized metrics|data is stale/);
+        expect(JSON.stringify(payload.trace)).not.toContain(payload.output);
         return success({
           passed: true,
           score: 90,
           reason: 'Correctly reported the observed freshness.',
         });
+      }
       expect(prompt).toContain('requireFresh');
       return success({
         reason: 'Stale data should go through the fallback branch.',

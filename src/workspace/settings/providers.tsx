@@ -9,6 +9,8 @@ const roleLabels = {
   planner: 'Workflow planning',
   execution: 'Agent execution',
   judge: 'Evolution judging',
+  summarizer: 'Context summarizer',
+  handoffMapper: 'Handoff mapper',
 };
 
 export function ProviderSettings() {
@@ -89,7 +91,11 @@ export function ProviderSettings() {
                 onChange={(event) => setRoles({ ...roles, [role]: event.target.value })}
               >
                 <option value="">
-                  {role === 'judge' ? 'Use execution connection' : 'Use deployment default'}
+                  {role === 'summarizer' || role === 'handoffMapper'
+                    ? 'Off'
+                    : role === 'judge'
+                      ? 'Use execution connection'
+                      : 'Use deployment default'}
                 </option>
                 {configuration.connections.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -99,6 +105,10 @@ export function ProviderSettings() {
               </select>
             </label>
           ))}
+          <p className="text-sm text-muted">
+            The context summarizer runs on large reviews. The Handoff mapper runs only on
+            connections configured to extract fields from text.
+          </p>
           <Button disabled={busy} onClick={() => void saveRoles()}>
             Save defaults
           </Button>

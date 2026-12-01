@@ -43,3 +43,18 @@ loaded, and applying a change requires a passing replay of the current proposal.
 When a proposal cannot be replayed, **Save draft copy** creates a separate
 manual workflow for inspection and deliberate testing. It leaves the original
 workflow and schedule intact.
+
+## Review context
+
+Review analysis prioritizes the affected step and adjacent handoffs, deduplicates
+recorded excerpts, and limits the evidence sent to the reviewer. To summarize
+larger cases, select an existing connection for **Context summarizer** under
+**Settings → Providers**. The optional model receives selected excerpts only
+when their serialized size exceeds 12,000 characters. Its notes point to
+original excerpts the reviewer can cite. Cached notes expire after seven days
+and are tied to the run, evidence, summarization prompt, and connection. If
+summarization fails, review continues with bounded original excerpts.
+
+Replay judgments receive the final output once and a short trace of
+intermediate steps. Replay execution still uses the configured agent provider
+for each workflow variant.
