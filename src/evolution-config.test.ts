@@ -46,6 +46,7 @@ test('starts real workflow evolution from saved controls and promotes after a su
       });
     } else if (input.startsWith('Check whether either the completed run')) {
       expect(input).toContain('The summary omits the fix count.');
+      expect(input).toContain('The baseline does not need to implement the suggested fix.');
       const evidence = JSON.parse(input.slice(input.indexOf('\n') + 1));
       expect(evidence.outputs).toEqual([
         { id: 'run-1', source: 'run', step: 'agent', output: 'Several fixes shipped.' },
@@ -116,7 +117,7 @@ test('starts real workflow evolution from saved controls and promotes after a su
       workflow: graph.id,
       version,
       decision: 'learning_unverified',
-      experiment: { evidence: { learningId, runId: 'old-run' } },
+      experiment: { evidence: { learningId, runId: 'old-run', fixtureChecked: true } },
     });
     const saved = await app.request(route, { method: 'PUT', body: JSON.stringify(settings) });
     expect(saved.status).toBe(200);
@@ -130,7 +131,7 @@ test('starts real workflow evolution from saved controls and promotes after a su
       learningId,
       step: 'agent',
       source: 'fixture_replay',
-      fixtureChecked: true,
+      learningCheckVersion: 2,
       quote: 'Atlas shipped several fixes.',
     });
     expect(request).toHaveBeenCalledTimes(6);
