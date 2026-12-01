@@ -35,6 +35,16 @@ export const workflow = z
     };
     visit(w.entry);
     w.nodes.forEach((n, index) => {
+      if (n.type === 'agent' && n.skillRevision && n.skillRevision.source !== n.skill)
+        fail('Skill revision must identify the installed skill used by its step');
+      if (
+        n.type === 'agent' &&
+        n.handoffFrom &&
+        (n.id === w.entry ||
+          n.handoffFrom === n.id ||
+          !w.edges.some((edge) => edge.from === n.handoffFrom && edge.to === n.id))
+      )
+        fail('A pinned handoff must come from an immediately preceding step');
       if (!reachable.has(n.id))
         c.addIssue({ code: 'custom', message: 'Unreachable node', path: ['nodes', index] });
     });

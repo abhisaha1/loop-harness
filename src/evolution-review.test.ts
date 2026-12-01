@@ -177,19 +177,20 @@ test('reviews a tool-enabled workflow from its saved run without granting tools 
       { from: 'research', to: 'verify', when: 'always' },
     ]);
     const yes = await choose(added.id, true);
-    expect(yes.status).toBe(200);
-    const approved = await yes.json();
-    expect(approved.review.decision).toEqual({ choice: 'yes', version: approved.applied.version });
-    expect(versions.head(graph.id)).toBe(approved.applied.version);
-    const active = versions.get(graph.id, approved.applied.version);
-    expect(active?.status).toBe('active');
-    expect(active?.nodes[0]).toEqual(graph.nodes[0]);
-    expect(active?.nodes[1]).toMatchObject({ id: 'verify', provider: 'opencode' });
-    expect(active?.nodes[1]).not.toHaveProperty('capabilities');
-    expect(active?.edges).toEqual([{ from: 'research', to: 'verify', when: 'always' }]);
+    expect(yes.status).toBe(409);
+    expect((await yes.json()).error).toContain('pass both replay checks');
+    const draftResponse = await app.request(route + '/draft', {
+      method: 'POST',
+      body: JSON.stringify({ version, runId, reviewId: added.id }),
+    });
+    expect(draftResponse.status).toBe(201);
+    const { draft } = await draftResponse.json();
+    expect(draft.graph).toMatchObject({ status: 'draft', schedule: { type: 'manual' } });
+    expect(draft.graph.id).not.toBe(graph.id);
+    expect(versions.get(draft.graph.id, draft.version)).toEqual(draft.graph);
+    expect(versions.head(graph.id)).toBe(version);
     expect(controls.history.listExperiments(graph.id)).toHaveLength(0);
-    expect((await choose(added.id, true)).status).toBe(409);
-    expect((await (await app.request(route)).json()).review.decision.choice).toBe('yes');
+    expect((await (await app.request(route)).json()).review.decision).toBeNull();
   } finally {
     await runtime.close();
     versions.close();

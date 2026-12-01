@@ -137,3 +137,11 @@ export function createGoogleCollector(
   };
 }
 export type GoogleSnapshot = Awaited<ReturnType<ReturnType<typeof createGoogleCollector>>>;
+
+export const googleReplaySnapshot = z.object({
+  domain: z.string(),
+  start: z.string(),
+  end: z.string(),
+  search: z.object({ days: searchReport.shape.rows, opportunities: searchReport.shape.rows }),
+  adSense: adsReport,
+});

@@ -1,3 +1,4 @@
+import { listReviewActions, type ReviewAction } from './connectors/review-catalog';
 import { node, type Workflow } from '../packages/shared/index';
 import type { CapabilityRegistry } from './executor/registry';
 import type { SkillLibrary, SkillSummary } from './skills';
@@ -8,6 +9,8 @@ type Agent = Extract<Workflow['nodes'][number], { type: 'agent' }>;
 export type ReviewResources = {
   skills: Pick<SkillSummary, 'id' | 'name' | 'description' | 'tools'>[];
   capabilities: ReturnType<CapabilityRegistry['list']>;
+  actions?: ReviewAction[];
+  skillContent?: Record<string, string>;
 };
 
 const agent = node.options[0].shape;
@@ -17,9 +20,21 @@ export const emptyReviewResources: ReviewResources = { skills: [], capabilities:
 export async function listReviewResources(
   skills?: SkillLibrary,
   capabilities?: CapabilityRegistry,
+  actions?: ReviewAction[],
+  graph?: Workflow,
 ): Promise<ReviewResources> {
   const installed = (await skills?.list()) ?? [];
-  return { skills: installed, capabilities: capabilities?.list() ?? [] };
+  const assigned = new Set(
+    graph?.nodes.flatMap((step) => (step.type === 'agent' && step.skill ? [step.skill] : [])),
+  );
+  const skillContent = Object.fromEntries(
+    await Promise.all(
+      installed
+        .filter((skill) => assigned.has(skill.id))
+        .map(async ({ id }) => [id, (await skills?.get(id))?.content ?? ''] as const),
+    ),
+  );
+  return { skills: installed, capabilities: capabilities?.list() ?? [], actions, skillContent };
 }
 
 export function resourcesForReview(graph: Workflow, resources: ReviewResources) {
@@ -27,7 +42,7 @@ export function resourcesForReview(graph: Workflow, resources: ReviewResources) 
     graph.nodes.flatMap((step) => (step.type === 'agent' ? (step.capabilities ?? []) : [])),
   );
   return {
-    skills: resources.skills,
+    ...resources,
     capabilities: resources.capabilities.filter((item) => item.available && granted.has(item.id)),
   };
 }
@@ -39,8 +54,12 @@ export function describeReviewResources(resources: ReviewResources) {
       name: redactInput(name),
       description: redactInput(description).slice(0, 280),
       tools,
+      ...(resources.skillContent?.[id] && {
+        currentExcerpt: redactInput(resources.skillContent[id]).slice(0, 1000),
+      }),
     })),
     capabilities: resources.capabilities,
+    actions: resources.actions ?? [],
   };
 }
 
@@ -93,4 +112,13 @@ export function reviewResourceSettings(
       suggestedValue: capabilityNames(proposed.capabilities),
     },
   ].filter(({ currentValue, suggestedValue }) => currentValue !== suggestedValue);
+}
+
+export function reviewResourcesFor(
+  skills: SkillLibrary | undefined,
+  capabilities: CapabilityRegistry | undefined,
+  actions: Parameters<typeof listReviewActions>[0],
+) {
+  return (graph?: Workflow) =>
+    listReviewResources(skills, capabilities, listReviewActions(actions), graph);
 }

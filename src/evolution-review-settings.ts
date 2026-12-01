@@ -67,6 +67,7 @@ export function configureAgents(
   if (updates.size !== change.steps.length)
     throw new EvolutionFailure('The suggestion lists the same agent step more than once.');
 
+  const revisedNodes = new Map<string, Agent>();
   const usedNames = new Set(
     graph.nodes.flatMap((step) => {
       if (step.type === 'agent' && step.artifactName) return [step.artifactName.toLowerCase()];
@@ -81,6 +82,7 @@ export function configureAgents(
       throw new EvolutionFailure('Each settings change must identify an existing agent step.');
     const patch = updates.get(step)!;
     const updated = { ...current, ...patch };
+    if (patch.skill && patch.skill !== current.skill) delete updated.skillRevision;
     if (patch.skill || patch.capabilities) validateReviewResources(updated, resources);
     if (patch.artifactName && patch.artifactName !== current.artifactName) {
       if (current.artifactName)
@@ -103,6 +105,7 @@ export function configureAgents(
     const promptChanged = current.instructions.trim() !== updated.instructions.trim();
     if (!settingsChanges.length && !promptChanged)
       throw new EvolutionFailure('The suggested settings and instructions match the current step.');
+    revisedNodes.set(step, updated);
     return {
       step,
       settings: settingsChanges,
@@ -114,9 +117,7 @@ export function configureAgents(
   if (previews.every((preview) => !preview.settings.length))
     throw new EvolutionFailure('Use a prompt change when no execution setting changes.');
   return {
-    nodes: graph.nodes.map((node) =>
-      node.type === 'agent' ? { ...node, ...updates.get(node.id) } : node,
-    ),
+    nodes: graph.nodes.map((node) => revisedNodes.get(node.id) ?? node),
     previews,
   };
 }

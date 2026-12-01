@@ -1,3 +1,18 @@
+import type { AgentNode } from './engine';
+
+export function applySkillRevision(content: string, revision?: AgentNode['skillRevision']) {
+  if (!revision) return content;
+  if (revision.mode === 'append')
+    return (
+      'Workflow-specific skill instructions:\n' +
+      revision.instructions +
+      '\n\nInstalled skill reference:\n' +
+      content
+    );
+  const header = content.match(/^\s*---\s*\n[\s\S]*?\n---(?:\s*\n|$)/)?.[0] ?? '';
+  return header + revision.instructions;
+}
+
 export function declaredSkillTools(content: string): string[] {
   const frontmatter = content.match(/^\s*---\s*\n([\s\S]*?)\n---(?:\s*\n|$)/)?.[1] ?? '';
   const declaration = frontmatter.match(/^allowed-tools:\s*(.+)$/m)?.[1];

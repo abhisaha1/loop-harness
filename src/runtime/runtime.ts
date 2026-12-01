@@ -1,3 +1,4 @@
+import { improvementTester } from './test-improvement';
 import type { openPromptStore } from '../settings/prompt-store';
 import type { Workflow } from '../../packages/shared/index';
 import type { openArtifacts } from '../artifacts';
@@ -16,7 +17,7 @@ import { recordCancelledRuns, recordInterruptedRuns } from './receipts';
 import { workflowValidator } from './validate';
 import { learningEvidence } from '../evolution-learning';
 import { recordedRunReviewer } from './evolution-review';
-import { listReviewResources } from '../evolution-review-resources';
+import { reviewResourcesFor } from '../evolution-review-resources';
 import { evolveCompletedRun } from './evolution';
 import type { EvolutionControls } from '../evolution-config';
 import type { CapabilityRegistry } from '../executor/registry';
@@ -122,7 +123,6 @@ export function createRuntime(
       console.error('Workflow scheduler could not dispatch');
     }
   }
-
   const validate = workflowValidator(actions.capabilities, options);
   function enqueue(id: string) {
     const version = versions.head(id);
@@ -135,8 +135,12 @@ export function createRuntime(
     tick();
     return run;
   }
-  const reviewResources = () => listReviewResources(options.skills, options.capabilities);
-  const review = recordedRunReviewer({
+  const reviewResources = reviewResourcesFor(
+    options.skills,
+    options.capabilities,
+    actions.capabilities,
+  );
+  const reviewServices = {
     resources: reviewResources,
     versions,
     history,
@@ -146,24 +150,26 @@ export function createRuntime(
     provider: options.reviewProvider ?? options.providers?.opencode,
     snapshot: options.prompts?.snapshot,
     busy: () => Boolean(active) || closed,
-    reserve(work) {
-      active = work
-        .then(
-          () => undefined,
-          () => undefined,
-        )
-        .finally(() => {
-          active = undefined;
-        });
+    reserve(work: Promise<unknown>) {
+      const release = () => {
+        active = undefined;
+      };
+      active = work.then(release, release);
     },
-  });
-  const timer = setInterval(tick, 1000);
-  timer.unref();
+  };
+  const timer = setInterval(tick, 1000).unref();
   return {
     evolutionHistory: (id: string) => options.evolution?.history.list(id) ?? [],
     evolutionControls: options.evolution,
-    review,
+    review: recordedRunReviewer(reviewServices),
     reviewResources,
+    testReview: improvementTester({
+      ...reviewServices,
+      executor: options.providers?.opencode,
+      validate,
+      skill: async (id) => (await options.skills?.get(id))?.content,
+    }),
+    promptRevision: options.prompts?.revision,
     canApplyReview: (id: string) => !closed && !active && !queue.runtime.hasPending(id),
     hasInProgress: (id: string) => queue.runtime.hasPending(id, false),
     latestLearning: (id: string) => options.memory?.latest(id),

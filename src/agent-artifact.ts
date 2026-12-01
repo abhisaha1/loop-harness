@@ -4,12 +4,15 @@ import { jsonArtifactBytes } from './json-artifact';
 import type { AgentNode } from './engine';
 import type { Provider, ProviderResult, ProviderTool } from './providers';
 
+const isMarkdownArtifact = (name?: string) => name?.toLowerCase().endsWith('.md') ?? false;
 const isJsonArtifact = (name?: string) => name?.toLowerCase().endsWith('.json') ?? false;
 
 export function agentArtifactInstructions(name?: string) {
   return isJsonArtifact(name)
     ? '\n\nOutput format: Return exactly one complete JSON value matching the requested output structure. Do not include surrounding prose or code fences.'
-    : '';
+    : isMarkdownArtifact(name)
+      ? '\n\nOutput format: Return a Markdown report within the configured response limit.'
+      : '';
 }
 
 function compactJson(content: string): string | undefined {
@@ -113,7 +116,12 @@ export async function runAgentOutput(options: {
   try {
     const json = isJsonArtifact(name);
     const bytes = json ? jsonArtifactBytes(result.summary) : Buffer.from(result.summary);
-    const id = save(name, json ? 'application/json' : 'text/plain', bytes);
+    const media = json
+      ? 'application/json'
+      : isMarkdownArtifact(name)
+        ? 'text/markdown'
+        : 'text/plain';
+    const id = save(name, media, bytes);
     if (!id) return failedStore;
     const summary =
       'Agent output saved as ' + name + (repaired ? ' (JSON formatting repaired)' : '');

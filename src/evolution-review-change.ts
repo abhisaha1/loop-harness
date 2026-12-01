@@ -1,3 +1,5 @@
+import { markdownReport, useMarkdownReport } from './improvements/output-format';
+import { addAgent, insertAgent, splitAgent } from './improvements/agent-structure';
 import { z } from 'zod';
 import { workflow, type Workflow } from '../packages/shared/index';
 import { EvolutionFailure } from './evolution-response';
@@ -12,27 +14,50 @@ import { redactInput } from './redact-input';
 import {
   emptyReviewResources,
   resourcesForReview,
-  reviewResourceFields,
-  reviewResourceSettings,
   validateReviewResources,
   type ReviewResources,
 } from './evolution-review-resources';
+import {
+  configureReviewAction,
+  reviewActionChange,
+  type ConnectorChangePreview,
+} from './connectors/review-actions';
+import {
+  addAction,
+  canReviewMoveAction,
+  requestAccess,
+  reviewConnector,
+  switchAction,
+} from './connectors/review-catalog';
+import {
+  changeHandoff,
+  detachStep,
+  insertStep,
+  moveStep,
+  reorderStep,
+  reviseSkill,
+  splitStep,
+} from './improvements/graph-changes';
+import {
+  accessRequirement,
+  changeWorkflowHandoff,
+  reviseWorkflowSkill,
+} from './improvements/resource-changes';
 
 export const reviewChange = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('update_prompt'), step: stepId, instructions }).strict(),
-  z
-    .object({
-      kind: z.literal('add_step'),
-      step: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/),
-      after: stepId.optional(),
-      before: stepId.optional(),
-      downstreamInstructions: instructions.optional(),
-      ...reviewResourceFields,
-      instructions,
-    })
-    .strict(),
+  addAgent,
   z.object({ kind: z.literal('delete_step'), step: stepId }).strict(),
   agentSettingsChange,
+  reviewActionChange,
+  moveStep,
+  splitStep,
+  changeHandoff,
+  reviseSkill,
+  switchAction,
+  addAction,
+  requestAccess,
+  markdownReport,
 ]);
 
 export type ReviewChange = z.infer<typeof reviewChange>;
@@ -49,121 +74,123 @@ export function validateReviewChange(
   const resources = resourcesForReview(graph, catalog);
   const target = 'step' in change ? graph.nodes.find((node) => node.id === change.step) : undefined;
   let agentSettings: AgentSettingsPreview[] | undefined;
-  let { nodes, edges, entry } = graph;
+  let connector: ConnectorChangePreview | undefined;
+  let skill: ReturnType<typeof reviseWorkflowSkill>['preview'] | undefined;
+  let handoff: ReturnType<typeof changeWorkflowHandoff>['preview'] | undefined;
+  let requirement: ReturnType<typeof accessRequirement> | undefined;
+  let updated = graph;
+  const replace = (node: Workflow['nodes'][number]) => ({
+    ...graph,
+    nodes: graph.nodes.map((item) => (item.id === node.id ? node : item)),
+  });
 
   if (change.kind === 'configure_agents') {
     const update = configureAgents(graph, change, resources);
-    nodes = update.nodes;
+    updated = { ...graph, nodes: update.nodes };
     agentSettings = update.previews;
-  } else if (change.kind === 'add_step') {
-    if (target) throw new EvolutionFailure('The suggested new step already exists.');
-    const { step, before, after, instructions, skill, capabilities, downstreamInstructions } =
-      change;
-    if (Boolean(before) === Boolean(after))
-      throw new EvolutionFailure('Specify exactly one insertion point before or after a step.');
-    if (!nodes.some((node) => node.id === (before ?? after)))
-      throw new EvolutionFailure('The insertion point does not exist.');
-    const added = {
-      id: step,
-      type: 'agent' as const,
-      provider: 'opencode' as const,
-      instructions,
-      ...(skill && { skill }),
-      ...(capabilities && { capabilities }),
+  } else if (change.kind === 'configure_action') {
+    if (target?.type !== 'action') throw new EvolutionFailure('Select an existing connector step.');
+    const update = configureReviewAction(graph, target, change);
+    updated = replace(update.node);
+    connector = update.preview;
+  } else if (change.kind === 'switch_action' || change.kind === 'add_action') {
+    if (
+      change.kind === 'switch_action' &&
+      (target?.type !== 'action' || target.action === change.action)
+    )
+      throw new EvolutionFailure('Choose an existing action and a different connector.');
+    if (change.kind === 'add_action' && target)
+      throw new EvolutionFailure('The suggested new step already exists.');
+    if (target?.type === 'action' && !canReviewMoveAction(target.action))
+      throw new EvolutionFailure(
+        'Changing a step with external writes requires a separate workflow edit.',
+      );
+    const node = reviewConnector(catalog.actions ?? [], change);
+    updated =
+      change.kind === 'add_action'
+        ? {
+            ...graph,
+            ...insertStep(graph, node.id, change.before, change.after),
+            nodes: [...graph.nodes, node],
+          }
+        : replace(node);
+    connector = {
+      step: node.id,
+      action: node.action,
+      settings: [
+        {
+          label: 'Connector',
+          currentValue: target?.type === 'action' ? target.action : 'None',
+          suggestedValue: node.action,
+        },
+      ],
     };
-    validateReviewResources(added, resources);
-    const settings = reviewResourceSettings(undefined, added, resources);
-    if (settings.length)
-      agentSettings = [{ step, settings, instructions: null, currentInstructions: null }];
-    if (downstreamInstructions) {
-      const downstream = nodes.find((node) => node.id === before);
-      if (downstream?.type !== 'agent')
-        throw new EvolutionFailure('Use downstream instructions when inserting before an agent.');
-      if (downstream.instructions.trim() !== downstreamInstructions) {
-        agentSettings ??= [];
-        agentSettings.push({
-          step: downstream.id,
-          settings: [],
-          currentInstructions: redactInput(downstream.instructions),
-          instructions: redactInput(downstreamInstructions),
-        });
-        nodes = nodes.map((node) =>
-          node.id === downstream.id
-            ? { ...downstream, instructions: downstreamInstructions }
-            : node,
-        );
-      }
-    }
-    nodes = [...nodes, added];
-    if (before) {
-      edges = [
-        ...edges.map((edge) => (edge.to === before ? { ...edge, to: step } : edge)),
-        { from: step, to: before, when: 'always' },
-      ];
-      if (before === entry) entry = step;
-    } else {
-      const outgoing = edges.filter((edge) => edge.from === after);
-      if (outgoing.length > 1 || outgoing.some((edge) => edge.when !== 'always'))
-        throw new EvolutionFailure(
-          'Insert the new step after a step without a conditional branch.',
-        );
-      edges = [
-        ...edges.filter((edge) => edge.from !== after),
-        { from: after!, to: step, when: 'always' },
-        ...outgoing.map((edge) => ({ ...edge, from: step })),
-      ];
-    }
+  } else if (change.kind === 'request_access') {
+    requirement = accessRequirement(change, catalog);
+  } else if (change.kind === 'move_step') {
+    updated = { ...graph, ...reorderStep(graph, change) };
+  } else if (change.kind === 'add_step') {
+    const result = insertAgent(graph, change, resources);
+    updated = result.updated;
+    agentSettings = result.previews;
   } else {
     if (!target || target.type !== 'agent')
       throw new EvolutionFailure('The suggestion must identify an existing agent step.');
     if (change.kind === 'update_prompt') {
       if (target.instructions.trim() === change.instructions)
         throw new EvolutionFailure('The suggestion does not change the prompt.');
-      nodes = nodes.map((node) =>
-        node.id === target.id ? { ...target, instructions: change.instructions } : node,
-      );
+      updated = replace({ ...target, instructions: change.instructions });
+    } else if (change.kind === 'markdown_report') {
+      const report = useMarkdownReport(graph, target, change);
+      updated = replace(report.node);
+      agentSettings = [report.preview];
+    } else if (change.kind === 'split_step') {
+      const result = splitAgent(graph, target, change);
+      updated = result.updated;
+      agentSettings = result.previews;
+    } else if (change.kind === 'change_handoff') {
+      const result = changeWorkflowHandoff(graph, target, change);
+      updated = replace(result.node);
+      handoff = result.preview;
+    } else if (change.kind === 'revise_skill') {
+      validateReviewResources(target, resources);
+      const result = reviseWorkflowSkill(target, change, catalog);
+      updated = replace(result.node);
+      skill = result.preview;
     } else {
       if (target.artifactName)
         throw new EvolutionFailure('Removing this step would remove a declared workflow artifact.');
-      const incoming = edges.filter((edge) => edge.to === target.id);
-      const outgoing = edges.filter((edge) => edge.from === target.id);
-      if (
-        outgoing.length > 1 ||
-        outgoing.some((edge) => edge.when !== 'always' || edge.to === target.id)
-      )
-        throw new EvolutionFailure('This step cannot be removed with a simple connection change.');
-      const next = outgoing[0]?.to;
-      if (!next && (entry === target.id || incoming.some((edge) => edge.when !== 'always')))
-        throw new EvolutionFailure(
-          'Removing this step would leave an entry or branch without a destination.',
-        );
-      nodes = nodes.filter((node) => node.id !== target.id);
-      edges = edges.filter((edge) => edge.from !== target.id && edge.to !== target.id);
-      if (next) {
-        edges = [...edges, ...incoming.map((edge) => ({ ...edge, to: next }))];
-        if (entry === target.id) entry = next;
-      }
+      updated = detachStep(graph, target.id);
     }
   }
 
-  const updated = workflow.safeParse({ ...graph, nodes, edges, entry });
-  if (!updated.success)
+  const validated = workflow.safeParse(updated);
+  if (!validated.success)
     throw new EvolutionFailure(
-      'This suggestion would leave an invalid or unreachable workflow step.',
+      'This suggestion would leave an invalid step, handoff, or workflow connection.',
     );
   const key = (edge: Workflow['edges'][number]) => JSON.stringify([edge.from, edge.when, edge.to]);
   const before = new Set(graph.edges.map(key));
-  const after = new Set(updated.data.edges.map(key));
+  const after = new Set(validated.data.edges.map(key));
+  const changesInstructions = ['update_prompt', 'add_step', 'change_handoff'].includes(change.kind);
   return {
-    graph: updated.data,
+    graph: validated.data,
     change,
     preview: {
-      currentInstructions: target?.type === 'agent' ? redactInput(target.instructions) : null,
-      instructions: 'instructions' in change ? change.instructions : null,
+      currentInstructions:
+        changesInstructions && target?.type === 'agent' ? redactInput(target.instructions) : null,
+      instructions:
+        changesInstructions && 'instructions' in change && change.instructions
+          ? redactInput(change.instructions)
+          : null,
       ...(agentSettings && { agentSettings }),
-      addedEdges: updated.data.edges.filter((edge) => !before.has(key(edge))),
+      ...(connector && { connector }),
+      ...(skill && { skill }),
+      ...(handoff && { handoff }),
+      ...(requirement && { requirement }),
+      addedEdges: validated.data.edges.filter((edge) => !before.has(key(edge))),
       removedEdges: graph.edges.filter((edge) => !after.has(key(edge))),
-      entry: graph.entry === entry ? null : entry,
+      entry: graph.entry === updated.entry ? null : updated.entry,
     },
   };
 }
