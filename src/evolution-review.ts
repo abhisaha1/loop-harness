@@ -11,8 +11,12 @@ import { redactInput } from './redact-input';
 import { reviewChange, validateReviewChange } from './evolution-review-change';
 import { reviewAgentSettings } from './evolution-review-settings';
 
+const reasonLimit = 2400;
+const reviewFormat =
+  'Return one JSON object with a top-level reason and recommendation. Put the reason in one non-empty string, ideally under 900 characters, covering the issue, expected effect and how to check it. If no excerpt supports a change, set recommendation to null.';
+
 const verdict = z.object({
-  reason: z.string().trim().min(1).max(900),
+  reason: z.string().trim().min(1).max(reasonLimit),
   recommendation: z
     .object({
       change: reviewChange,
@@ -47,7 +51,8 @@ export async function reviewRecordedRun(
     'When a tool budget is exhausted, examine the largest recorded results and distinguish raw result size from cumulative budget usage. Favor reducing avoidable work while preserving output quality, for example by narrowing retrieval, reusing earlier evidence, or changing the tool sequence. Raise a limit only if the evidence supports needing more room after considering cheaper ways to get the same result. Explain the expected effect and how the next run could check it. ' +
     'For execution settings use {kind:"configure_agents",steps:[{step,instructions?,artifactName?,maxToolCalls?,maxToolOutputChars?,maxOutputChars?}]}. Include only fields that change. Add an artifact name only where none is configured. Tool calls must be 1–128 and character limits 4000–128000. ' +
     'Sources are excerpts. A clipped excerpt or a saved output at its capture limit cannot establish that the original output ended there or omitted later items. Only claim an omission when the evidence establishes it independently. ' +
-    'Return JSON with reason and recommendation. A recommendation has an evidenceId copied from the sources and a change. Do not copy or paraphrase the source into a quote field. For prompt updates use {kind:"update_prompt",step,instructions}. To insert a text-only agent after a linear step, use {kind:"add_step",step,after,instructions} with a unique short ID for the new step. To remove an agent that does not save an artifact, use {kind:"delete_step",step}. Use recommendation:null if there is no supported change. ' +
+    reviewFormat +
+    ' A recommendation has an evidenceId copied from the sources and a change. Do not copy or paraphrase the source into a quote field. For prompt updates use {kind:"update_prompt",step,instructions}. To insert a text-only agent after a linear step, use {kind:"add_step",step,after,instructions} with a unique short ID for the new step. To remove an agent that does not save an artifact, use {kind:"delete_step",step}. ' +
     'Do not claim the recommendation was executed or improved a measured score.\n' +
     JSON.stringify({
       goal: graph.goal,
@@ -77,7 +82,11 @@ export async function reviewRecordedRun(
     if (!(error instanceof EvolutionResponseFormatError) || signal.aborted) throw error;
     decision = await check(
       prompt +
-        '\nReturn a JSON object with an exact evidenceId from the sources. If no excerpt supports a change, return recommendation:null.',
+        '\nRegenerate the response. ' +
+        error.message +
+        ' ' +
+        reviewFormat +
+        ` The reason must fit within ${reasonLimit} characters. When recommending a change, use an exact evidenceId from the sources.`,
     );
   }
   const { review, source } = decision;
