@@ -9,7 +9,6 @@ import type { openHandoffs } from '../handoffs';
 import type { openMemory } from '../memory';
 import type { openArtifacts } from '../artifacts';
 import type { CapabilityRegistry } from '../executor/registry';
-import { jsonArtifactBytes } from '../json-artifact';
 import { redactInput } from '../redact-input';
 import { agentPromptLimit } from '../agent-prompt';
 
@@ -100,16 +99,9 @@ export async function executeClaim(
                 nodeId,
               ),
           }) ?? [],
-        saveAgentOutput: (name, content) => {
+        saveAgentOutput: (name, media, bytes) => {
           if (!artifacts) throw new Error('Artifact storage unavailable');
-          const json = name.toLowerCase().endsWith('.json');
-          return artifacts.save(
-            graph.id,
-            claim.id,
-            name,
-            json ? 'application/json' : 'text/plain',
-            json ? jsonArtifactBytes(content) : Buffer.from(content),
-          ).id;
+          return artifacts.save(graph.id, claim.id, name, media, bytes).id;
         },
       });
       cursor = result.cursor;

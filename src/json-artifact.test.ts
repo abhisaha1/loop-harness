@@ -14,3 +14,7 @@ test('stores plain or markdown-fenced JSON as normalized JSON', () => {
 test('rejects a response with no JSON value', () => {
   expect(() => jsonArtifactBytes('I found a slogan, and it says hello.')).toThrow();
 });
+
+test('does not save a nested object from an incomplete outer value', () => {
+  expect(() => jsonArtifactBytes('{"items":[{"url":"https://example.test/one"}]')).toThrow();
+});

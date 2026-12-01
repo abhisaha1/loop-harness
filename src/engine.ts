@@ -4,7 +4,7 @@ import { node } from '../packages/shared/nodes';
 import type { LoopState } from './loop';
 import { mockProvider, type Provider, type ProviderTool } from './providers';
 import { skillToolBlocker } from './skill-tools';
-import { jsonArtifactSaveError } from './json-artifact';
+import { agentArtifactInstructions, runAgentOutput } from './agent-artifact';
 import { composeAgentPrompt } from './agent-prompt';
 export type Cursor = {
   version: string;
@@ -50,7 +50,7 @@ export async function step(
     resolveSkill?: (id: string) => Promise<string | undefined>;
     searchLearnings?: (query: string) => string[];
     readArtifacts?: (ids: string[]) => { name: string; content: string }[];
-    saveAgentOutput?: (name: string, content: string) => string;
+    saveAgentOutput?: (name: string, media: string, bytes: Buffer) => string;
     toolsForAgent?: (node: AgentNode, cursor: Cursor) => ProviderTool[];
     recordAgentInput?: (nodeId: string, prompt: string) => void;
   },
@@ -125,12 +125,20 @@ export async function step(
           summary: 'Executor capabilities require the OpenCode tool-call provider.',
         },
       };
-    const prompt = composeAgentPrompt(n.instructions, skill, learned, context);
+    const prompt = composeAgentPrompt(
+      n.instructions + agentArtifactInstructions(n.artifactName),
+      skill,
+      learned,
+      context,
+    );
     options.recordAgentInput?.(n.id, prompt);
-    const result = await provider.run(prompt, options.signal, tools, {
-      maxToolCalls: n.maxToolCalls,
-      maxToolOutputChars: n.maxToolOutputChars,
-      maxOutputChars: n.maxOutputChars,
+    const { result, artifact } = await runAgentOutput({
+      agent: n,
+      prompt,
+      provider,
+      signal: options.signal,
+      tools,
+      save: options.saveAgentOutput,
     });
     next = {
       ...next,
@@ -138,24 +146,9 @@ export async function step(
       success: result.status === 'success',
     };
     if (result.status !== 'success') return { state: result.status, cursor: next };
-    if (n.artifactName) {
-      let artifactId: string | undefined;
-      try {
-        artifactId = options.saveAgentOutput?.(n.artifactName, result.summary);
-      } catch {
-        return {
-          state: 'blocked',
-          cursor: {
-            ...next,
-            summary: n.artifactName.toLowerCase().endsWith('.json')
-              ? jsonArtifactSaveError(n.artifactName)
-              : 'Unable to save Agent output as ' + n.artifactName,
-          },
-        };
-      }
-      if (!artifactId) return { state: 'blocked', cursor: next };
-      action = { summary: 'Agent output saved as ' + n.artifactName, artifacts: [artifactId] };
-      next.outputs = { ...next.outputs, [n.id]: [artifactId] };
+    if (artifact) {
+      action = artifact;
+      next.outputs = { ...next.outputs, [n.id]: artifact.artifacts };
     }
   } else if (n.type === 'condition') {
     const p = n.predicate;

@@ -15,10 +15,6 @@ export function jsonArtifactBytes(content: string): Buffer {
   return Buffer.from(JSON.stringify(value, null, 2));
 }
 
-export function jsonArtifactSaveError(name: string) {
-  return `Could not save ${name}: the final Agent response was not a complete, unambiguous JSON value. Check the provider output and configured response limit.`;
-}
-
 function extractJsonValues(content: string): unknown[] {
   const found: unknown[] = [];
   for (let start = 0; start < content.length; start++) {
@@ -26,6 +22,7 @@ function extractJsonValues(content: string): unknown[] {
     const stack: string[] = [];
     let quoted = false;
     let escaped = false;
+    let complete = false;
     for (let end = start; end < content.length; end++) {
       const character = content[end];
       if (quoted) {
@@ -40,6 +37,7 @@ function extractJsonValues(content: string): unknown[] {
         const opening = stack.pop();
         if ((character === '}' && opening !== '{') || (character === ']' && opening !== '[')) break;
         if (stack.length) continue;
+        complete = true;
         try {
           found.push(JSON.parse(content.slice(start, end + 1)) as unknown);
         } catch {
@@ -49,6 +47,7 @@ function extractJsonValues(content: string): unknown[] {
         break;
       }
     }
+    if (!complete) throw Error('Incomplete JSON value.');
   }
   return found;
 }
