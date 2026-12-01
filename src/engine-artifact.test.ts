@@ -34,7 +34,7 @@ test('repairs malformed artifact JSON once without repeating tool actions and fo
     .mockResolvedValueOnce({ status: 'success', summary: json })
     .mockResolvedValueOnce({ status: 'success', summary: 'Synthesis complete' });
   const tool = { name: 'browser', description: 'Read page', parameters: {}, execute: vi.fn() };
-  const save = vi.fn((_name: string, _media: string, _bytes: Buffer) => 'artifact-1');
+  const save = vi.fn<(name: string, media: string, bytes: Buffer) => string>(() => 'artifact-1');
   const options = {
     now: 0,
     signal: AbortSignal.timeout(1000),
