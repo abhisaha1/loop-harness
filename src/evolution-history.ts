@@ -1,3 +1,4 @@
+import type { ImprovementTest } from './improvements/results';
 import { DatabaseSync } from 'node:sqlite';
 import { restoreRecordedReview, type SavedRecordedReview } from './evolution-review';
 
@@ -47,19 +48,27 @@ export function openEvolutionHistory(path: string) {
         )
         .all(workflow);
     },
-    latestReview(workflow: string, version?: string): SavedRecordedReview | null {
+    latestReview(workflow: string, version?: string, runId?: string): SavedRecordedReview | null {
       const row = db
         .prepare(
-          "SELECT id,version,payload FROM evolution_events WHERE workflow=? AND (? IS NULL OR version=?) AND decision IN ('review_suggestion','review_no_change') ORDER BY id DESC LIMIT 1",
+          "SELECT id,version,payload FROM evolution_events WHERE workflow=? AND (? IS NULL OR version=?) AND (? IS NULL OR json_extract(payload,'$.runId')=?) AND decision IN ('review_suggestion','review_no_change') ORDER BY id DESC LIMIT 1",
         )
-        .get(workflow, version ?? null, version ?? null);
+        .get(workflow, version ?? null, version ?? null, runId ?? null, runId ?? null);
       if (!row) return null;
       const decision = db
         .prepare(
           "SELECT decision,promoted FROM evolution_events WHERE workflow=? AND version=? AND decision IN ('review_applied','review_dismissed') AND json_extract(payload,'$.reviewId')=? ORDER BY id DESC LIMIT 1",
         )
         .get(workflow, String(row.version), Number(row.id));
+      const tested = db
+        .prepare(
+          "SELECT payload FROM evolution_events WHERE workflow=? AND version=? AND decision IN ('review_tested','review_testing') AND json_extract(payload,'$.reviewId')=? ORDER BY id DESC LIMIT 1",
+        )
+        .get(workflow, String(row.version), Number(row.id));
       return {
+        ...(tested && {
+          test: (JSON.parse(String(tested.payload)) as { test: ImprovementTest }).test,
+        }),
         ...restoreRecordedReview(JSON.parse(String(row.payload))),
         id: Number(row.id),
         version: String(row.version),

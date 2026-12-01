@@ -170,7 +170,10 @@ test('checks resource availability again at approval before creating a workflow 
       'must be installed',
     );
     expect(store.head(graph.id)).toBe(version);
-    expect(decideReview({ ...approval, catalog: resources }).applied?.graph.entry).toBe('discover');
+    expect(() => decideReview({ ...approval, catalog: resources })).toThrow(
+      'pass both replay checks',
+    );
+    expect(store.head(graph.id)).toBe(version);
   } finally {
     controls.history.close();
     store.close();

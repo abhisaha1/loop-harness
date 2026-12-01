@@ -1,171 +1,193 @@
+import { useState } from 'react';
 import { Button } from '../components/ui/button';
 import type { SavedRecordedReview } from '../evolution-review';
+import type { Comparison, ReplayGrade } from '../improvements/results';
+import type { RunReceipt } from './run-api';
+import { ImprovementSuggestion } from './improvement-suggestion';
 
 export function ReviewResult({
   review,
   currentVersion,
   busy,
+  regressions,
+  test,
+  saveDraft,
   decide,
 }: {
   review: SavedRecordedReview;
   currentVersion: string;
   busy: boolean;
+  regressions: RunReceipt[];
+  test: (id: string, inputs: { target: string; regression: string }) => void;
+  saveDraft: () => void;
   decide: (accept: boolean) => void;
 }) {
+  const [targetInput, setTargetInput] = useState('');
+  const [regressionInput, setRegressionInput] = useState('');
+  const [picked, setPicked] = useState(review.test?.regression.runId ?? '');
+  const selectedRegression =
+    regressions.find(({ id }) => id === picked)?.id ?? regressions[0]?.id ?? '';
   const suggestion = review.recommendation;
+  const needsAccess = Boolean(suggestion?.preview.requirement);
   const oldEvidence = Boolean(suggestion && !suggestion.evidenceContext);
+  const current = review.version === currentVersion;
+
   return (
-    <article className="mt-4 space-y-3 border-t border-border pt-3" aria-live="polite">
-      <p className="font-medium">
-        Run {review.runId.slice(0, 8)} · {suggestion ? 'Suggested change' : 'No change suggested'}
-      </p>
-      <p>{review.reason}</p>
-      {suggestion && <Suggestion suggestion={suggestion} />}
+    <article className="mt-4 space-y-4 border-t border-border pt-3" aria-live="polite">
+      <section className="space-y-2">
+        <h4 className="font-semibold">{suggestion ? 'Proposed change' : 'No change proposed'}</h4>
+        <p>{review.reason}</p>
+        {suggestion && <ImprovementSuggestion suggestion={suggestion} />}
+      </section>
+      {suggestion && !needsAccess && (
+        <section className="space-y-3 border-t border-border pt-3">
+          <h4 className="font-semibold">Replay comparison</h4>
+          {review.test && (
+            <>
+              <p className={review.test.passed ? 'text-emerald-400' : 'text-amber-300'}>
+                {review.test.passed
+                  ? 'Both replay checks passed.'
+                  : 'The change did not pass both replay checks.'}
+              </p>
+              <ReplayCase title="Selected run" result={review.test.case} />
+              <ReplayCase title="Regression run" result={review.test.regression} />
+            </>
+          )}
+          {!review.decision && current && !oldEvidence && (
+            <>
+              {regressions.length ? (
+                <label className="block space-y-1 text-xs text-muted">
+                  <span>Known-good run of this version</span>
+                  <select
+                    value={selectedRegression}
+                    disabled={busy}
+                    onChange={(event) => setPicked(event.target.value)}
+                    className="block w-full rounded border border-border bg-background p-2 text-sm text-foreground"
+                  >
+                    {regressions.map((run) => (
+                      <option key={run.id} value={run.id}>
+                        {run.id.slice(0, 8)} · {new Date(run.startedAt).toLocaleString()}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <p className="text-muted">
+                  A separate successful run of this workflow version is needed for the regression
+                  check.
+                </p>
+              )}
+              {regressions.length > 0 && (
+                <details className="space-y-2 text-sm text-muted">
+                  <summary className="cursor-pointer">Replay inputs</summary>
+                  <p>
+                    Set case-specific inputs to reproduce text or skill failures. Empty fields use
+                    the workflow evaluation input.
+                  </p>
+                  <label className="block">
+                    Selected run input
+                    <textarea
+                      className="mt-1 block w-full rounded border border-border bg-background p-2"
+                      value={targetInput}
+                      disabled={busy}
+                      maxLength={3800}
+                      onChange={(event) => setTargetInput(event.target.value)}
+                    />
+                  </label>
+                  <label className="block">
+                    Regression run input
+                    <textarea
+                      className="mt-1 block w-full rounded border border-border bg-background p-2"
+                      value={regressionInput}
+                      disabled={busy}
+                      maxLength={3800}
+                      onChange={(event) => setRegressionInput(event.target.value)}
+                    />
+                  </label>
+                </details>
+              )}
+              <Button
+                size="sm"
+                type="button"
+                variant="outline"
+                disabled={busy || !selectedRegression}
+                onClick={() =>
+                  test(selectedRegression, { target: targetInput, regression: regressionInput })
+                }
+              >
+                Test change
+              </Button>
+            </>
+          )}
+        </section>
+      )}
       {review.decision ? (
         <p role="status">
           {review.decision.choice === 'yes'
-            ? 'Applied and active as version ' + review.decision.version?.slice(0, 8)
+            ? 'Applied as version ' + review.decision.version?.slice(0, 8)
             : 'Suggestion dismissed.'}
         </p>
-      ) : suggestion && review.version === currentVersion ? (
-        <div className="space-y-2 border-t border-border pt-3">
-          {oldEvidence ? (
-            <p>
-              This review used the older evidence view. Analyze the run again before applying it.
+      ) : suggestion && current ? (
+        <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+          {oldEvidence && (
+            <p className="basis-full text-muted">
+              Analyze the run again to refresh this suggestion.
             </p>
-          ) : (
-            <p>Apply this suggestion and activate a new version of this workflow?</p>
           )}
-          <div className="flex flex-wrap gap-2">
+          {!needsAccess && (
             <Button
               size="sm"
               type="button"
-              disabled={busy || oldEvidence}
+              disabled={busy || oldEvidence || !review.test?.passed}
               onClick={() => decide(true)}
             >
-              Yes, apply
+              Apply tested change
             </Button>
-            <Button
-              size="sm"
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => decide(false)}
-            >
-              No, dismiss
+          )}
+          {!needsAccess && !oldEvidence && !review.test?.passed && (
+            <Button size="sm" type="button" variant="outline" disabled={busy} onClick={saveDraft}>
+              Save draft copy
             </Button>
-          </div>
+          )}
+          <Button
+            size="sm"
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => decide(false)}
+          >
+            Dismiss
+          </Button>
         </div>
       ) : suggestion ? (
-        <p>This suggestion is for an older version. Analyze the current version to continue.</p>
+        <p className="text-muted">This proposal belongs to an older workflow version.</p>
       ) : null}
     </article>
   );
 }
 
-function Suggestion({
-  suggestion,
-}: {
-  suggestion: NonNullable<SavedRecordedReview['recommendation']>;
-}) {
-  const { change, preview } = suggestion;
-  const title =
-    change.kind === 'add_step'
-      ? 'Add step ' +
-        change.step +
-        (change.before ? ' before ' + change.before : ' after ' + change.after)
-      : change.kind === 'delete_step'
-        ? 'Delete step ' + change.step
-        : change.kind === 'configure_agents'
-          ? 'Update agent settings'
-          : 'Update prompt for ' + change.step;
+function ReplayCase({ title, result }: { title: string; result: Comparison }) {
   return (
-    <>
-      <div className="space-y-1">
-        <p className="text-muted">
-          {suggestion.evidenceStep} · {suggestion.evidenceKind}
-        </p>
-        <blockquote className="whitespace-pre-wrap border-l border-border pl-2">
-          {suggestion.quote}
-        </blockquote>
-        {suggestion.evidenceContext?.clippedForReview && (
-          <p className="text-muted">The reviewer saw excerpts of this record.</p>
-        )}
-        {suggestion.evidenceContext?.captureLimitReached && (
-          <p className="text-muted">
-            This record reached its capture limit. Later output may be missing.
-          </p>
-        )}
+    <div className="space-y-2 rounded border border-border p-3">
+      <p className="font-medium">
+        {title} · {result.runId.slice(0, 8)}
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Grade label="Before" grade={result.before} />
+        <Grade label="After" grade={result.after} />
       </div>
-      <p className="font-medium">{title}</p>
-      <PromptDiff current={preview.currentInstructions} suggested={preview.instructions} />
-      {preview.agentSettings?.map((agent) => (
-        <section key={agent.step} className="space-y-2 rounded border border-border p-3">
-          <h4 className="font-medium">{agent.step}</h4>
-          {agent.settings.length > 0 && (
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="text-muted">
-                  <th scope="col">Setting</th>
-                  <th scope="col">Current</th>
-                  <th scope="col">Suggested</th>
-                </tr>
-              </thead>
-              <tbody>
-                {agent.settings.map(({ label, currentValue, suggestedValue }) => (
-                  <tr key={label}>
-                    <th scope="row" className="pr-2 font-normal">
-                      {label}
-                    </th>
-                    <td className="pr-2 break-all">{currentValue}</td>
-                    <td className="break-all">{suggestedValue}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          <PromptDiff current={agent.currentInstructions} suggested={agent.instructions} />
-        </section>
-      ))}
-      {(preview.entry || preview.addedEdges.length > 0 || preview.removedEdges.length > 0) && (
-        <ul className="space-y-1 text-muted">
-          {preview.entry && <li>Start at {preview.entry}</li>}
-          {preview.removedEdges.map((edge) => (
-            <li key={'remove:' + edge.from + edge.when + edge.to}>
-              Remove connection {edge.from} → {edge.to}
-              {edge.when === 'always' ? '' : ' (' + edge.when + ')'}
-            </li>
-          ))}
-          {preview.addedEdges.map((edge) => (
-            <li key={'add:' + edge.from + edge.when + edge.to}>
-              Add connection {edge.from} → {edge.to}
-              {edge.when === 'always' ? '' : ' (' + edge.when + ')'}
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
+    </div>
   );
 }
 
-function PromptDiff({ current, suggested }: { current: string | null; suggested: string | null }) {
-  if (!current && !suggested) return null;
+function Grade({ label, grade }: { label: string; grade: ReplayGrade }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {[
-        ['Current instructions', current],
-        ['Suggested instructions', suggested],
-      ].map(
-        ([label, text]) =>
-          text && (
-            <div key={label} className="min-w-0 rounded border border-border p-3">
-              <p className="mb-2 font-medium">{label}</p>
-              <p className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-muted">
-                {text}
-              </p>
-            </div>
-          ),
-      )}
+    <div>
+      <p className="text-xs text-muted">{label}</p>
+      <p>
+        {grade.score}/100 · {grade.passed ? 'Pass' : 'Fail'} · {grade.steps} steps
+      </p>
+      <p className="break-words text-xs text-muted">{grade.reason}</p>
     </div>
   );
 }

@@ -21,6 +21,8 @@ export function registerRuntimeRoutes(
     runtime.canApplyReview,
     runtime.validate,
     runtime.reviewResources,
+    runtime.testReview,
+    runtime.promptRevision,
   );
   registerEvolutionSettingsRoutes(app, store, runtime.evolutionControls, runtime.latestLearning);
   app.get('/api/workflows/:id/evolution', (c) =>
@@ -79,7 +81,11 @@ export function registerRuntimeRoutes(
     c.header('Cache-Control', 'private, no-store');
     c.header('X-Content-Type-Options', 'nosniff');
     return c.body(new Uint8Array(artifact.bytes), 200, {
-      'Content-Type': 'application/json',
+      'Content-Type': ['application/json', 'text/markdown', 'text/plain'].includes(
+        String(artifact.metadata.media),
+      )
+        ? String(artifact.metadata.media)
+        : 'application/octet-stream',
       'Content-Disposition':
         "attachment; filename*=UTF-8''" +
         encodeURIComponent(String(artifact.metadata.name)).replace(

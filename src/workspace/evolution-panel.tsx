@@ -1,25 +1,15 @@
 import { useId, useRef, useState } from 'react';
 import { Button } from '../components/ui/button';
-import type { SavedWorkflow } from './api';
 import { EvolutionControls } from './evolution-controls';
 import { EvolutionHistory } from './evolution-history';
-import { EvolutionReview } from './evolution-review';
 
-const views = ['Recorded review', 'Automatic evolution', 'History'] as const;
+const views = ['Automatic evolution', 'History'] as const;
 
-export function EvolutionPanel({
-  workflowId,
-  version,
-  onApplied,
-}: {
-  workflowId: string;
-  version: string;
-  onApplied: (workflow: SavedWorkflow) => void;
-}) {
+export function EvolutionPanel({ workflowId, version }: { workflowId: string; version: string }) {
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<(typeof views)[number]>('Recorded review');
+  const [view, setView] = useState<(typeof views)[number]>('Automatic evolution');
 
   return (
     <div className="shrink-0 border-t border-border px-4 py-2">
@@ -32,7 +22,7 @@ export function EvolutionPanel({
           setOpen(true);
         }}
       >
-        Evolution
+        Evolution settings
       </Button>
       <dialog
         ref={dialog}
@@ -69,9 +59,6 @@ export function EvolutionPanel({
             ))}
           </nav>
           <div className="min-h-0 flex-1 overflow-y-auto p-4 text-sm sm:p-6">
-            {open && view === 'Recorded review' && (
-              <EvolutionReview workflowId={workflowId} version={version} onApplied={onApplied} />
-            )}
             {open && view === 'Automatic evolution' && (
               <EvolutionControls workflowId={workflowId} />
             )}

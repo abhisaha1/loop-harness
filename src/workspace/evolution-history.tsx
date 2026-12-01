@@ -51,7 +51,7 @@ export function EvolutionHistory({ workflowId, version }: { workflowId: string; 
         if (!response.ok) throw Error('History unavailable');
         const rows: Event[] = await response.json();
         if (!cancelled) {
-          setEvents(rows);
+          setEvents(rows.filter((item) => !item.decision.startsWith('review_')));
           setError(false);
         }
       } catch {

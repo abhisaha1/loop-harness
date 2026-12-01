@@ -1,3 +1,4 @@
+import { AgentImprovementFields } from './agent-improvement-fields';
 import { Input } from '../components/ui/input';
 import type { WorkflowNode } from './saved-graph';
 import { AgentExecutionLimits } from './agent-execution-limits';
@@ -42,6 +43,7 @@ export function AgentStepFields({
           onChange={(event) => {
             const skill = event.target.value;
             const next = { ...node };
+            if (skill !== node.skill) delete next.skillRevision;
             if (skill) next.skill = skill;
             else delete next.skill;
             change(next);
@@ -55,6 +57,7 @@ export function AgentStepFields({
           ))}
         </select>
       </label>
+      <AgentImprovementFields node={node} change={change} />
       <AgentExecutionLimits node={node} change={change} />
       <fieldset className="space-y-2 rounded border border-border p-3">
         <legend className="px-1 font-medium text-foreground">Executor permissions</legend>

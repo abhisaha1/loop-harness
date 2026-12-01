@@ -1,3 +1,4 @@
+import { applySkillRevision } from './skill-tools';
 import type { PromptSnapshot } from './settings/prompts';
 import { workflow, type Workflow } from '../packages/shared/index';
 import type { z } from 'zod';
@@ -83,9 +84,12 @@ export async function step(
           cursor: { ...cursor, summary: 'Selected skill is not installed' },
         };
       skillMetadata = content;
-      skill = '\n\nInstalled skill instructions:\n' + content;
+      skill = '\n\nInstalled skill instructions:\n' + applySkillRevision(content, n.skillRevision);
     }
-    const priorSteps = [...(next.priorSteps ?? [])].reverse();
+    const previous = [...(next.priorSteps ?? [])].reverse();
+    const priorSteps = n.handoffFrom
+      ? previous.slice(0, 1).filter((item) => item.nodeId === n.handoffFrom)
+      : previous;
     const artifactIds = priorSteps.flatMap((item) => item.artifactIds).slice(0, 5);
     const outputs = options.readArtifacts?.(artifactIds) ?? [];
     const priorContext = priorSteps

@@ -7,6 +7,15 @@ export const node = z.discriminatedUnion('type', [
     instructions: text,
     provider: z.enum(['mock', 'codex', 'opencode']),
     skill: id.optional(),
+    skillRevision: z
+      .object({
+        source: id,
+        mode: z.enum(['append', 'replace']),
+        instructions: z.string().trim().min(1).max(4500),
+      })
+      .strict()
+      .optional(),
+    handoffFrom: id.optional(),
     maxToolCalls: z.number().int().min(1).max(128).optional(),
     maxToolOutputChars: z.number().int().min(4000).max(128000).optional(),
     maxOutputChars: z.number().int().min(4000).max(128000).optional(),

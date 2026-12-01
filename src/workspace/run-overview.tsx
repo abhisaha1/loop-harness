@@ -9,6 +9,7 @@ export function RunOverview({
   selectRun,
   selectStep,
   viewError,
+  improveRun,
 }: {
   runs: RunReceipt[];
   run: RunReceipt | null;
@@ -16,6 +17,7 @@ export function RunOverview({
   selectRun: (id: string) => void;
   selectStep: (id: string) => void;
   viewError: (id: string) => void;
+  improveRun?: () => void;
 }) {
   const steps = stepStates(run, events);
   const failure = [...events]
@@ -43,6 +45,11 @@ export function RunOverview({
       {run && (
         <div className="flex flex-wrap items-center justify-between gap-2" role="status">
           <RunStatus state={run.state} step={run.currentNode ?? failure?.nodeId} />
+          {improveRun && ['failed', 'blocked'].includes(run.state) && (
+            <Button size="sm" variant="outline" onClick={improveRun}>
+              Improve this run
+            </Button>
+          )}
           {failure && (
             <Button size="sm" variant="outline" onClick={() => viewError(failure.nodeId)}>
               View error

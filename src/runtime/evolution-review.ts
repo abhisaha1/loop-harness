@@ -25,13 +25,15 @@ export function recordedRunReviewer(options: {
   memory?: ReturnType<typeof openMemory>;
   evolution?: EvolutionControls;
   provider?: Provider;
-  resources: () => Promise<ReviewResources>;
+  resources: (
+    graph: NonNullable<ReturnType<ReturnType<typeof openVersions>['get']>>,
+  ) => Promise<ReviewResources>;
   busy: () => boolean;
   snapshot?: () => PromptSnapshot;
   reserve: (work: Promise<unknown>) => void;
 }) {
   const { versions, history, artifacts, memory, evolution, provider } = options;
-  return async (id: string, version: string, clientSignal: AbortSignal) => {
+  return async (id: string, version: string, clientSignal: AbortSignal, runId?: string) => {
     if (!provider || !evolution)
       throw new ReviewRequestError('Configure OpenCode to review recorded runs.', 503);
     if (options.busy())
@@ -45,16 +47,18 @@ export function recordedRunReviewer(options: {
       );
     const graph = versions.get(id, version);
     if (!graph) throw new ReviewRequestError('Workflow not found.', 404);
-    const run = history.latestSuccess(id, version);
-    if (!run)
-      throw new ReviewRequestError('Run this version successfully before reviewing it.', 409);
+    const run = runId ? history.get(runId) : history.latestSuccess(id, version);
+    if (!run || run.workflowId !== id || run.version !== version)
+      throw new ReviewRequestError('Select a recorded run of this workflow version.', 404);
+    if (run.source !== 'native' || !['succeeded', 'failed', 'blocked'].includes(run.state))
+      throw new ReviewRequestError('Select a successful, failed, or blocked run.', 409);
     const evidence = recordedReviewEvidence(id, run.id, history.events(run.id), artifacts, memory);
     if (!evidence.sources.length)
       throw new ReviewRequestError('That run has no saved inputs or outputs to review.', 409);
     const signal = AbortSignal.any([clientSignal, AbortSignal.timeout(60000)]);
     const prompts = options.snapshot?.();
     const task = options
-      .resources()
+      .resources(graph)
       .then((catalog) =>
         reviewRecordedRun(provider, graph, run.id, evidence, signal, catalog, prompts),
       )
@@ -72,7 +76,7 @@ export function recordedRunReviewer(options: {
           decision: review.recommendation ? 'review_suggestion' : 'review_no_change',
           experiment: review,
         });
-        return evolution.history.latestReview(id, version);
+        return evolution.history.latestReview(id, version, run.id);
       });
     options.reserve(task);
     return task;

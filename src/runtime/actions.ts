@@ -5,12 +5,19 @@ import type { createGoogleCollector, GoogleSnapshot } from '../connectors/google
 import type { Newsroom } from '../connectors/newsroom';
 import { assessSnapshot, rankOpportunity } from '../connectors/search-opportunity';
 
-type Collector = ReturnType<typeof createGoogleCollector>;
+type LiveCollector = ReturnType<typeof createGoogleCollector>;
+type Collector = (
+  now: number,
+  domain: string,
+  lagDays: number,
+  step: string,
+) => ReturnType<LiveCollector>;
 
 export function createActions(
-  artifacts: ReturnType<typeof openArtifacts>,
+  artifacts: Pick<ReturnType<typeof openArtifacts>, 'get' | 'save'>,
   collect?: Collector,
   newsroom?: Newsroom,
+  now = Date.now,
 ) {
   const capabilities = {
     google_report: Boolean(collect),
@@ -35,12 +42,12 @@ export function createActions(
       switch (node.action) {
         case 'google_report': {
           const input = actionInputs.google_report.parse(node.input);
-          const snapshot = await collect!(Date.now(), input.domain, input.lagDays);
+          const snapshot = await collect!(now(), input.domain, input.lagDays, node.id);
           const assessment = assessSnapshot(snapshot);
           const id = save('google-metrics.json', {
             ...snapshot,
             assessment,
-            collectedAt: new Date().toISOString(),
+            collectedAt: new Date(now()).toISOString(),
             timeZone: 'America/Los_Angeles',
           });
           const fresh = assessment.freshness === 'fresh';

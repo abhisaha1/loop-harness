@@ -116,7 +116,7 @@ test.each([
   expect(() => validateReviewChange(graph, { kind: 'configure_agents', steps })).toThrow(error);
 });
 
-test('applying a settings review atomically versions the graph with browser grants intact', () => {
+test('a settings review preserves the active graph until it passes replay', () => {
   const directory = mkdtempSync(join(tmpdir(), 'settings-review-'));
   const path = join(directory, 'loop.sqlite');
   const store = openVersions(path);
@@ -151,22 +151,19 @@ test('applying a settings review atomically versions the graph with browser gran
     expect(store.head(graph.id)).toBe(version);
     expect(pending.decision).toBeNull();
 
-    const result = decideReview({
-      id: graph.id,
-      version,
-      reviewId: pending.id,
-      accept: true,
-      store,
-      controls,
-      canApply: () => true,
-      validate: () => {},
-    });
-    expect(result.applied).not.toBeNull();
-    expect(store.head(graph.id)).toBe(result.applied?.version);
-    expect(result.applied?.graph.nodes).toEqual([
-      { ...graph.nodes[0], artifactName: 'evidence.json' },
-      { ...graph.nodes[1], maxToolCalls: 6 },
-    ]);
+    expect(() =>
+      decideReview({
+        id: graph.id,
+        version,
+        reviewId: pending.id,
+        accept: true,
+        store,
+        controls,
+        canApply: () => true,
+        validate: () => {},
+      }),
+    ).toThrow('pass both replay checks');
+    expect(store.head(graph.id)).toBe(version);
     expect(store.get(graph.id, version)).toEqual(graph);
   } finally {
     controls.history.close();

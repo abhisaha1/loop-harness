@@ -67,6 +67,11 @@ export function recordedReviewEvidence(
         context: { clippedForReview: captured.length > limit, captureLimitReached },
       });
   }
+  for (const event of events
+    .filter((item) => ['failed', 'blocked', 'held', 'stale', 'unknown'].includes(item.state))
+    .slice(-4)) {
+    source(event.nodeId, 'failure', event.summary, 3000);
+  }
   for (const event of events.filter((item) => item.input).slice(-8)) {
     source(
       event.nodeId,
@@ -85,7 +90,7 @@ export function recordedReviewEvidence(
   for (const event of recentOutputs)
     source(event.nodeId, 'step output', event.summary, perOutput, event.summary.length >= 4000);
 
-  const references = outputs.flatMap((event) =>
+  const references = events.flatMap((event) =>
     event.artifacts.map((id) => ({ id, step: event.nodeId })),
   );
   for (const reference of references.slice(-3)) {

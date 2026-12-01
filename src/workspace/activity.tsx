@@ -1,3 +1,4 @@
+import { EvolutionReview } from './evolution-review';
 import { useEffect, useState } from 'react';
 import type { WorkspaceState } from './use-workspace';
 import { ActivityLogs } from './activity-logs';
@@ -19,6 +20,8 @@ export function ActivityPanel({
   selectRun,
   setSelected,
   historyError,
+  setSaved,
+  load,
 }: WorkspaceState) {
   const workflowId = selectedWorkflow?.graph.id;
   const [handoffs, setHandoffs] = useState<HandoffReceipt[]>([]);
@@ -40,7 +43,7 @@ export function ActivityPanel({
     let current = true;
     setViewMessage('');
     if (loadedView !== viewKey) setLoadedView('');
-    if (!activityOpen || !workflowId || tab === 'Logs' || tab === 'Learnings') {
+    if (!activityOpen || !workflowId || ['Logs', 'Learnings', 'Improvements'].includes(tab)) {
       setHandoffs([]);
       setArtifacts([]);
       return () => {
@@ -90,6 +93,7 @@ export function ActivityPanel({
           selectRun={selectRun}
           selectStep={showStep}
           viewError={showStep}
+          improveRun={selectedWorkflow?.archived ? undefined : () => setTab('Improvements')}
         />
       )}
       {historyError && (
@@ -98,7 +102,7 @@ export function ActivityPanel({
         </p>
       )}
       <nav className="flex shrink-0 overflow-x-auto border-b border-border bg-background px-1">
-        {['Logs', 'Handoffs', 'Learnings', 'Artifacts'].map((t) => (
+        {['Logs', 'Improvements', 'Handoffs', 'Learnings', 'Artifacts'].map((t) => (
           <button
             key={t}
             className={
@@ -131,6 +135,23 @@ export function ActivityPanel({
             preview={events}
             showNewsroom={!selectedWorkflow?.archived}
           />
+        ) : tab === 'Improvements' ? (
+          currentRun && selectedWorkflow && !selectedWorkflow.archived ? (
+            <EvolutionReview
+              key={currentRun.id}
+              run={currentRun}
+              runs={runs}
+              version={selectedWorkflow.version}
+              onApplied={(item) => {
+                setSaved((all) =>
+                  all.map((current) => (current.graph.id === item.graph.id ? item : current)),
+                );
+                load(item, false);
+              }}
+            />
+          ) : (
+            <p className="px-4 py-4 text-sm text-muted">Select a run from an active workflow.</p>
+          )
         ) : tab === 'Learnings' ? (
           <WorkflowLearnings
             key={viewKey}
