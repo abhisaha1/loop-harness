@@ -10,6 +10,8 @@ test('executes a granted tool returned in a DSML function block', async () => {
     description: 'Run agent-browser commands only.',
     parameters: { type: 'object', properties: { command: { type: 'string' } } },
     execute: vi.fn(async () => 'Page title: Example'),
+    describeCall: () => 'snapshot',
+    onEvent: vi.fn(),
   };
   const request = vi
     .fn<typeof fetch>()
@@ -36,6 +38,12 @@ test('executes a granted tool returned in a DSML function block', async () => {
   expect(tool.execute).toHaveBeenCalledWith(
     { command: 'agent-browser snapshot' },
     expect.any(AbortSignal),
+  );
+  expect(tool.onEvent).toHaveBeenCalledWith(
+    expect.stringMatching(
+      /^Bash snapshot completed\. \d+ ms · 19 chars · budget 19\/48000 chars\.$/,
+    ),
+    undefined,
   );
   const body = JSON.parse(String(request.mock.calls[0][1]?.body));
   expect(body.messages[0].role).toBe('system');
