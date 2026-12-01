@@ -3,7 +3,11 @@ import type { openVersions } from '../versions';
 import type { openEvolutionHistory } from '../evolution-history';
 import { evolveAtBoundary, rollbackRegression } from '../evolution-loop';
 import type { Evaluation } from '../evolution';
-import type { LearningEvidence, ValidateLearning } from '../evolution-learning';
+import {
+  learningCheckVersion,
+  type LearningEvidence,
+  type ValidateLearning,
+} from '../evolution-learning';
 import { isTextOnlyExperiment, type FixtureReplay } from '../evolution-evaluator';
 import { EvolutionFailure } from '../evolution-response';
 
@@ -66,9 +70,12 @@ export async function evolveCompletedRun(
     if (
       rows.some((row) => {
         const experiment = JSON.parse(String(row.payload)) as {
-          evidence?: { learningId?: string; fixtureChecked?: boolean };
+          evidence?: { learningId?: string; learningCheckVersion?: number };
         } | null;
-        if (row.decision === 'learning_unverified' && !experiment?.evidence?.fixtureChecked)
+        if (
+          row.decision === 'learning_unverified' &&
+          experiment?.evidence?.learningCheckVersion !== learningCheckVersion
+        )
           return false;
         return experiment?.evidence?.learningId === evidence.learning.id;
       })
@@ -125,7 +132,7 @@ export async function evolveCompletedRun(
     const origin = {
       learningId: evidence.learning.id,
       runId: evidence.runId,
-      fixtureChecked: true,
+      learningCheckVersion,
     };
     if (!learning.supported) {
       config.history.record({

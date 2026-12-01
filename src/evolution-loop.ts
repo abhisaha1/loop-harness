@@ -14,7 +14,7 @@ type Options = {
     learningId: string;
     runId: string;
     source: string;
-    fixtureChecked: boolean;
+    learningCheckVersion: number;
     step: string;
     quote: string;
     reason: string;

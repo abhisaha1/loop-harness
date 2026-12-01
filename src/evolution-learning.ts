@@ -4,6 +4,8 @@ import { EvolutionResponseFormatError, readEvolutionResponse } from './evolution
 import type { Provider } from './providers';
 import type { RunEvent } from './run-history';
 
+export const learningCheckVersion = 2;
+
 const verdict = z.object({
   supported: z
     .union([z.boolean(), z.enum(['true', 'false'])])
