@@ -10,6 +10,9 @@ export function registerRuntimeRoutes(
   runtime: ReturnType<typeof createRuntime>,
   artifacts: ReturnType<typeof openArtifacts>,
 ) {
+  app.get('/api/workflows/:id/evolution', (c) =>
+    c.json(runtime.evolutionHistory(c.req.param('id'))),
+  );
   app.get('/api/runtime/capabilities', (c) => c.json(runtime.capabilities));
   app.post('/api/workflows/:id/activate', async (c) => {
     const id = c.req.param('id');

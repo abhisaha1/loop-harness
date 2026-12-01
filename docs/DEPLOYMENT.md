@@ -172,3 +172,22 @@ Generate a separate random token and mount it with
 host's token file and `LOOP_HERMES_WORKFLOW_ID` to a saved workflow's ID.
 Hermes can read that workflow's run receipts, artifacts, and schedule status
 using its bearer token. The token grants no login or dispatch permissions.
+
+## Optional workflow evolution
+
+Evolution is disabled unless `LOOP_EVOLUTION_WORKFLOW` names a workflow. For Compose,
+set the following in the harness environment file selected by `LOOP_EXECUTOR_ENV_FILE`.
+
+- `LOOP_EVOLUTION_WORKFLOW` is the workflow ID.
+- `LOOP_EVOLUTION_FIXTURE` is the fixed representative input, up to 3,800 characters.
+- `LOOP_EVOLUTION_RUBRIC` is the fixed grading rubric, up to 4,000 characters.
+- `LOOP_EVOLUTION_JUDGE_MODEL` is the OpenCode model used for grading.
+
+The configured OpenCode key is used for proposals and evaluations, which can incur
+provider charges. This initial mode is limited to text-only OpenCode graphs that
+use no skills, tool capabilities, selected secrets, or artifacts and do not run
+continuously. It evaluates a proposal after a successful run using the same fixture
+for the baseline and candidate. An experiment releases the agent slot within three
+minutes. Both versions must pass the rubric and the candidate must improve by at
+least five points. Promotions and rollbacks are saved together with their receipts
+and shown in the workflow canvas.

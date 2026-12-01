@@ -22,6 +22,10 @@ export interface Provider {
   ): Promise<ProviderResult>;
 }
 
+export function resolveAgentProvider(configured: string) {
+  return configured === 'codex' || configured === 'opencode' ? configured : 'mock';
+}
+
 export const mockProvider: Provider = {
   async run(prompt, signal) {
     return signal.aborted

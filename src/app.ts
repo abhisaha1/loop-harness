@@ -9,7 +9,7 @@ import { registerNewsroomRoutes } from './routes/newsroom';
 import { authMiddleware, loadAuthToken, loadHermesReadAccess, verifySession } from './auth';
 import { registerSessionRoutes } from './session';
 import { registerPlanRoutes } from './routes/plan';
-import { cliProvider, type Provider } from './providers';
+import { cliProvider, resolveAgentProvider, type Provider } from './providers';
 import { openCodeProvider, type OpenCodeProvider } from './opencode-provider';
 import { openProviderSettings } from './provider-settings';
 import { registerProviderSettingsRoutes } from './routes/provider-settings';
@@ -24,6 +24,7 @@ import { openSkillLibrary, type SkillLibrary } from './skills';
 import { registerSkillRoutes } from './routes/skills';
 import { openHandoffs } from './handoffs';
 import { openMemory } from './memory';
+import { configureEvolution } from './evolution-config';
 import { registerObservabilityRoutes } from './routes/observability';
 import { createCapabilityRegistry } from './executor/registry';
 import { browserTool } from './executor/browser';
@@ -89,11 +90,7 @@ export const history = openRunHistory(databasePath);
 const token = loadAuthToken();
 const hermes = loadHermesReadAccess();
 const aiProvider = process.env.LOOP_AI_PROVIDER ?? '';
-const configuredAgentProvider = process.env.LOOP_EXEC_PROVIDER ?? aiProvider;
-const agentProvider: AgentProvider =
-  configuredAgentProvider === 'codex' || configuredAgentProvider === 'opencode'
-    ? configuredAgentProvider
-    : 'mock';
+const agentProvider = resolveAgentProvider(process.env.LOOP_EXEC_PROVIDER ?? aiProvider);
 const providerSettings = openProviderSettings(databasePath);
 const opencode = openCodeProvider({
   apiKey: process.env.OPENCODE_API_KEY ?? '',
@@ -163,15 +160,16 @@ function configureRuntime() {
   const handoffs = openHandoffs(databasePath);
   const memory = openMemory(databasePath);
   const runtime = createRuntime(store, history, openScheduler(databasePath), artifacts, {
+    evolution: configureEvolution(process.env, databasePath, opencode),
     collect,
     newsroom,
     skills,
     handoffs,
     memory,
     providers:
-      (process.env.LOOP_EXEC_PROVIDER ?? aiProvider) === 'opencode'
+      agentProvider === 'opencode'
         ? { opencode }
-        : (process.env.LOOP_EXEC_PROVIDER ?? aiProvider) === 'codex'
+        : agentProvider === 'codex'
           ? { codex: cliProvider(true) }
           : {},
     capabilities,

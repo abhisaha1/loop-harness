@@ -1,11 +1,17 @@
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { workflow, type Workflow } from '../packages/shared/index';
+import {
+  ensureEvolutionHistory,
+  insertEvolutionEvent,
+  type EvolutionEvent,
+} from './evolution-history';
 export function openVersions(path: string) {
   const db = new DatabaseSync(path);
   db.exec(
     'PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS graph_versions(workflow TEXT NOT NULL,id TEXT NOT NULL,parent TEXT,payload TEXT NOT NULL,PRIMARY KEY(workflow,id)); CREATE TABLE IF NOT EXISTS graph_heads(workflow TEXT PRIMARY KEY,version TEXT NOT NULL)',
   );
+  ensureEvolutionHistory(db);
   function get(w: string, id: string) {
     const row = db
       .prepare('SELECT payload FROM graph_versions WHERE workflow=? AND id=?')
@@ -30,6 +36,7 @@ export function openVersions(path: string) {
     expected: string | undefined,
     atBoundary: boolean,
     preserveObjective: boolean,
+    event?: Omit<EvolutionEvent, 'promoted'>,
   ) {
     if (!atBoundary) throw new Error('Iteration boundary required');
     const g = workflow.parse(graph);
@@ -53,6 +60,11 @@ export function openVersions(path: string) {
       db.prepare(
         'INSERT INTO graph_heads VALUES(?,?) ON CONFLICT(workflow) DO UPDATE SET version=excluded.version',
       ).run(g.id, id);
+      if (event) {
+        if (event.workflow !== g.id || event.version !== expected)
+          throw new Error('Invalid evolution receipt');
+        insertEvolutionEvent(db, { ...event, promoted: id });
+      }
       db.exec('COMMIT');
       return id;
     } catch (e) {
@@ -72,5 +84,21 @@ export function openVersions(path: string) {
     if (!g) throw new Error('Unknown version');
     return activate(g, expected, atBoundary);
   }
-  return { get, head, list, activate, saveDraft, rollback, close: () => db.close() };
+  function commitEvolution(
+    graph: Workflow,
+    expected: string,
+    event: Omit<EvolutionEvent, 'promoted'>,
+  ) {
+    return writeVersion(graph, expected, true, true, event);
+  }
+  return {
+    get,
+    head,
+    list,
+    activate,
+    saveDraft,
+    rollback,
+    commitEvolution,
+    close: () => db.close(),
+  };
 }

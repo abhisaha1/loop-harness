@@ -1,0 +1,89 @@
+import type { Workflow } from '../../packages/shared/index';
+import type { openVersions } from '../versions';
+import type { openEvolutionHistory } from '../evolution-history';
+import { evolveAtBoundary, rollbackRegression } from '../evolution-loop';
+import type { Evaluation } from '../evolution';
+import { isTextOnlyExperiment } from '../evolution-evaluator';
+
+export type RuntimeEvolution = {
+  workflowId: string;
+  fixture: string;
+  minimumImprovement: number;
+  evaluate: (graph: Workflow, fixture: string, signal: AbortSignal) => Promise<Evaluation>;
+  propose: (
+    graph: Workflow,
+    version: string,
+    evidence: string,
+    signal: AbortSignal,
+  ) => Promise<unknown>;
+  history: ReturnType<typeof openEvolutionHistory>;
+};
+
+export async function evolveCompletedRun(
+  config: RuntimeEvolution,
+  versions: ReturnType<typeof openVersions>,
+  graph: Workflow,
+  version: string,
+  validate: (graph: Workflow) => void,
+  mayContinue: () => boolean,
+) {
+  if (
+    graph.id !== config.workflowId ||
+    versions.head(graph.id) !== version ||
+    graph.schedule.type === 'continuous' ||
+    !isTextOnlyExperiment(graph) ||
+    !mayContinue()
+  )
+    return;
+  const signal = AbortSignal.timeout(180_000);
+  function checkBoundary() {
+    signal.throwIfAborted();
+    if (!mayContinue() || versions.head(graph.id) !== version)
+      throw Error('Workflow changed during evaluation');
+  }
+  try {
+    const rows = config.history.list(graph.id);
+    if (
+      rows.length >= 20 ||
+      rows.slice(0, 3).filter((row) => row.decision === 'rejected' || row.decision === 'error')
+        .length === 3
+    )
+      return;
+    const previousExperiments = rows
+      .slice(0, 3)
+      .map(({ version, decision, promoted }) => ({ version, decision, promoted }));
+    const options = {
+      versions,
+      atomic: true,
+      validate(candidate: Workflow) {
+        checkBoundary();
+        validate(candidate);
+      },
+      async evaluate(candidate: Workflow, fixture: string) {
+        checkBoundary();
+        const result = await config.evaluate(candidate, fixture, signal);
+        checkBoundary();
+        return result;
+      },
+      minimumImprovement: config.minimumImprovement,
+      record: config.history.record,
+      propose: (g: Workflow, v: string, fixture: string) =>
+        config.propose(g, v, JSON.stringify({ fixture, previousExperiments }), signal),
+    };
+    const promotion = rows.find((row) => row.decision === 'promoted' && row.promoted === version);
+    if (
+      promotion &&
+      (await rollbackRegression(
+        options,
+        graph.id,
+        version,
+        String(promotion.version),
+        config.fixture,
+      ))
+    )
+      return;
+    await evolveAtBoundary(options, graph.id, config.fixture, version);
+  } catch {
+    config.history.record({ workflow: graph.id, version, decision: 'error' });
+  }
+}
