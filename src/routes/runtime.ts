@@ -2,6 +2,7 @@ import type { Hono } from 'hono';
 import type { openArtifacts } from '../artifacts';
 import type { openVersions } from '../versions';
 import type { createRuntime } from '../runtime/runtime';
+import { runEvolutionDemo } from '../evolution-demo';
 import { workflow } from '../../packages/shared/index';
 
 export function registerRuntimeRoutes(
@@ -13,6 +14,14 @@ export function registerRuntimeRoutes(
   app.get('/api/workflows/:id/evolution', (c) =>
     c.json(runtime.evolutionHistory(c.req.param('id'))),
   );
+  app.post('/api/runtime/evolution-demo', async (c) => {
+    try {
+      return c.json(await runEvolutionDemo());
+    } catch (error) {
+      console.error('Evolution demo failed', error);
+      return c.json({ error: 'The evolution demo could not finish.' }, 500);
+    }
+  });
   app.get('/api/runtime/capabilities', (c) => c.json(runtime.capabilities));
   app.post('/api/workflows/:id/activate', async (c) => {
     const id = c.req.param('id');
