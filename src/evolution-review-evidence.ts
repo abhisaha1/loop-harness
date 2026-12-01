@@ -1,4 +1,5 @@
 import { agentPromptLimit } from './agent-prompt';
+import { recordedToolActivity } from './evolution-review-tools';
 import type { openArtifacts } from './artifacts';
 import type { openMemory } from './memory';
 import { redactInput } from './redact-input';
@@ -74,21 +75,8 @@ export function recordedReviewEvidence(
       event.input!.length >= agentPromptLimit,
     );
   }
-  const toolEvents = new Map<string, RunEvent[]>();
-  for (const event of events) {
-    if (event.state !== 'tool') continue;
-    const step = toolEvents.get(event.nodeId) ?? [];
-    step.push(event);
-    toolEvents.set(event.nodeId, step);
-  }
-  for (const [step, receipts] of [...toolEvents].slice(0, 6)) {
-    const commands = receipts.slice(-3).map((event) => redactInput(event.summary).slice(0, 280));
-    source(
-      step,
-      'tool activity',
-      [`${receipts.length} recorded tool events. Latest receipts:`, ...commands].join('\n'),
-      920,
-    );
+  for (const { step, text } of recordedToolActivity(events)) {
+    source(step, 'tool activity', text, 2000);
   }
   const outputs = events.filter((event) => ['ready', 'succeeded'].includes(event.state));
   const recentOutputs = outputs.slice(-8);
