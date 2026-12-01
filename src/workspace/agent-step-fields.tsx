@@ -58,14 +58,14 @@ export function AgentStepFields({
       <AgentExecutionLimits node={node} change={change} />
       <fieldset className="space-y-2 rounded border border-border p-3">
         <legend className="px-1 font-medium text-foreground">Executor permissions</legend>
-        {capabilities.map((capability) => {
+        {stepCapabilities(node.capabilities ?? [], capabilities).map((capability) => {
           const granted = node.capabilities ?? [];
           return (
             <label key={capability.id} className="flex items-start gap-2">
               <input
                 type="checkbox"
                 checked={granted.includes(capability.id)}
-                disabled={!capability.available}
+                disabled={!capability.available && !granted.includes(capability.id)}
                 onChange={(event) => {
                   const next = event.target.checked
                     ? [...granted, capability.id]
@@ -153,4 +153,18 @@ export function AgentStepFields({
       )}
     </>
   );
+}
+
+function stepCapabilities(granted: string[], catalog: Capability[]) {
+  const unknown = granted.filter((id) => !catalog.some((capability) => capability.id === id));
+  return [
+    ...catalog,
+    ...unknown.map((id) => ({
+      id,
+      name: id,
+      available: false,
+      tools: [],
+      description: 'Previously granted capability.',
+    })),
+  ];
 }

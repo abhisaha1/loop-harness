@@ -15,12 +15,22 @@ export type CapabilityImplementation = {
   createTools(context: CapabilityContext): ProviderTool[];
 };
 
-export function createCapabilityRegistry(implementations: CapabilityImplementation[]) {
-  const registered = new Map(implementations.map((item) => [item.id, item]));
-  if (registered.size !== implementations.length) throw Error('Duplicate capability ID');
+export function createCapabilityRegistry(
+  implementations: CapabilityImplementation[],
+  dynamic: () => CapabilityImplementation[] = () => [],
+) {
+  if (new Set(implementations.map((item) => item.id)).size !== implementations.length)
+    throw Error('Duplicate capability ID');
+  function availableImplementations() {
+    return [...implementations, ...dynamic()];
+  }
+  function lookup() {
+    const items = availableImplementations();
+    return new Map(items.map((item) => [item.id, item]));
+  }
   return {
     list: () =>
-      implementations.map(({ id, name, description, tools, available }) => ({
+      availableImplementations().map(({ id, name, description, tools, available }) => ({
         id,
         name,
         description,
@@ -28,6 +38,7 @@ export function createCapabilityRegistry(implementations: CapabilityImplementati
         available,
       })),
     validate(ids: string[]) {
+      const registered = lookup();
       for (const id of new Set(ids)) {
         const capability = registered.get(id);
         if (!capability) throw Error('Unknown executor capability: ' + id);
@@ -35,6 +46,7 @@ export function createCapabilityRegistry(implementations: CapabilityImplementati
       }
     },
     createTools(ids: string[], context: CapabilityContext): ProviderTool[] {
+      const registered = lookup();
       const tools: ProviderTool[] = [];
       for (const id of new Set(ids)) {
         const capability = registered.get(id);

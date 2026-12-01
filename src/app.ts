@@ -129,7 +129,10 @@ const planner: Provider = {
     return { status: 'blocked', summary: 'Planning provider not configured' };
   },
 };
-const { worker, registry: executorCapabilities } = configureExecutor(credentials);
+const { worker, registry: executorCapabilities } = configureExecutor(
+  credentials,
+  instanceSettings.mcp,
+);
 export const capabilities = executorCapabilities;
 function configureRuntime() {
   const root = process.env.LOOP_ARTIFACT_DIR;

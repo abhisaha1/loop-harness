@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { openProviderSettings } from '../provider-settings';
 import { openConnectionStore } from './connection-store';
 import { openCredentials } from './credentials';
+import { openMcpStore } from './mcp-store';
 import { openPromptStore } from './prompt-store';
 import { providerConnections } from './provider-connections';
 
@@ -11,6 +12,7 @@ export function openInstanceSettings(path: string, env: NodeJS.ProcessEnv = proc
   const credentials = openCredentials(path, env);
   const legacy = openProviderSettings(path);
   const connections = openConnectionStore(path, env.LOOP_PROVIDER_ALLOWED_ORIGINS ?? '');
+  const mcp = openMcpStore(path, env.LOOP_MCP_ALLOWED_ORIGINS ?? '');
   const providers = providerConnections(connections, credentials, legacy, env);
 
   function status() {
@@ -56,6 +58,7 @@ export function openInstanceSettings(path: string, env: NodeJS.ProcessEnv = proc
     credentials.close();
     connections.close();
     legacy.close();
+    mcp.close();
   }
-  return { prompts, credentials, legacy, connections, providers, status, close };
+  return { prompts, credentials, legacy, connections, providers, mcp, status, close };
 }
