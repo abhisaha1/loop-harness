@@ -12,8 +12,29 @@ export const actionLabels: Record<ActionName, string> = {
   write_artifact: 'Write artifact',
 };
 
+function connectedStepOrder(graph: Workflow): WorkflowNode[] {
+  const remaining = new Map(graph.nodes.map((node) => [node.id, node]));
+  const outgoing = new Map<string, string[]>();
+  for (const { from, to } of graph.edges) {
+    const targets = outgoing.get(from) ?? [];
+    targets.push(to);
+    outgoing.set(from, targets);
+  }
+
+  const ordered: WorkflowNode[] = [];
+  const pending = [graph.entry];
+  for (const id of pending) {
+    const node = remaining.get(id);
+    if (!node) continue;
+    remaining.delete(id);
+    ordered.push(node);
+    pending.push(...(outgoing.get(id) ?? []));
+  }
+  return [...ordered, ...remaining.values()];
+}
+
 export function savedGraphToNodes(graph: Workflow): Job[] {
-  return graph.nodes.map((spec, index) => ({
+  return connectedStepOrder(graph).map((spec, index) => ({
     id: spec.id,
     type: 'job',
     position: { x: 0, y: index * 145 },
