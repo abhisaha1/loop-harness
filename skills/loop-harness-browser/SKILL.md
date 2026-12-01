@@ -29,6 +29,11 @@ Use this skill when an Agent step needs to inspect or interact with a live web p
 - Inspect one relevant section or element at a time. Avoid repeated full snapshots or reads of the entire page. Reuse the URL, title, and evidence already collected unless the page changed or a fresh reference is needed.
 - If a page repeatedly fails or produces noisy output, use another suitable source when the task allows. Preserve the verified results you already have.
 
+## Recover from navigation timeouts
+
+- A timeout waiting for the load event can leave the destination open. Check `{"argv":["get","url"]}` and take a compact snapshot before retrying. Continue if the intended page and the relevant content are already available.
+- If the intended content is unavailable, retry the same URL at most once or choose another suitable source. Report what you could verify.
+
 ## Recover from covered clicks
 
 - If the target is a public link and you only need to navigate, use the URL method above. A covered click on a link can be handled without interacting with a decorative overlay.
