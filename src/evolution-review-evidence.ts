@@ -47,6 +47,7 @@ export function recordedReviewEvidence(
   events: RunEvent[],
   artifacts: ReturnType<typeof openArtifacts>,
   memory?: ReturnType<typeof openMemory>,
+  connectorSteps?: ReadonlySet<string>,
 ) {
   const sources: ReviewEvidence[] = [];
   const learnings: { source: string; text: string }[] = [];
@@ -89,6 +90,18 @@ export function recordedReviewEvidence(
   const perOutput = Math.min(4000, Math.floor(12000 / Math.max(1, recentOutputs.length)));
   for (const event of recentOutputs)
     source(event.nodeId, 'step output', event.summary, perOutput, event.summary.length >= 4000);
+
+  const outcomes = new Set<string>();
+  for (const event of [...events].reverse()) {
+    if (
+      !connectorSteps?.has(event.nodeId) ||
+      ['input', 'tool'].includes(event.state) ||
+      outcomes.has(event.nodeId)
+    )
+      continue;
+    outcomes.add(event.nodeId);
+    source(event.nodeId, 'connector outcome', event.state + ': ' + event.summary, 500);
+  }
 
   const references = events.flatMap((event) =>
     event.artifacts.map((id) => ({ id, step: event.nodeId })),

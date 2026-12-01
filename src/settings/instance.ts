@@ -1,3 +1,5 @@
+import { openReviewSummaryCache } from '../improvements/review-summary-cache';
+import { createReviewSummarizer } from '../improvements/review-summarizer';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { openProviderSettings } from '../provider-settings';
@@ -14,6 +16,21 @@ export function openInstanceSettings(path: string, env: NodeJS.ProcessEnv = proc
   const connections = openConnectionStore(path, env.LOOP_PROVIDER_ALLOWED_ORIGINS ?? '');
   const mcp = openMcpStore(path, env.LOOP_MCP_ALLOWED_ORIGINS ?? '');
   const providers = providerConnections(connections, credentials, legacy, env);
+  const summaries = openReviewSummaryCache(path);
+  const summarizeReview = createReviewSummarizer(() => {
+    const id = connections.assigned('summarizer');
+    const config = id && providers.configured(id);
+    if (
+      !config ||
+      !config.model ||
+      (config.requiresKey && providers.source(config.id) === 'missing')
+    )
+      return;
+    return {
+      identity: JSON.stringify([config.id, config.model, config.baseUrl]),
+      provider: providers.open(config.id),
+    };
+  }, summaries);
 
   function status() {
     const google = ['search-console', 'adsense'].map((id) => ({
@@ -59,6 +76,17 @@ export function openInstanceSettings(path: string, env: NodeJS.ProcessEnv = proc
     connections.close();
     legacy.close();
     mcp.close();
+    summaries.close();
   }
-  return { prompts, credentials, legacy, connections, providers, mcp, status, close };
+  return {
+    prompts,
+    credentials,
+    legacy,
+    connections,
+    providers,
+    mcp,
+    status,
+    summarizeReview,
+    close,
+  };
 }

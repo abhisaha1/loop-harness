@@ -9,6 +9,7 @@ const roleLabels = {
   planner: 'Workflow planning',
   execution: 'Agent execution',
   judge: 'Evolution judging',
+  summarizer: 'Context summarizer',
 };
 
 export function ProviderSettings() {
@@ -89,7 +90,11 @@ export function ProviderSettings() {
                 onChange={(event) => setRoles({ ...roles, [role]: event.target.value })}
               >
                 <option value="">
-                  {role === 'judge' ? 'Use execution connection' : 'Use deployment default'}
+                  {role === 'summarizer'
+                    ? 'Off'
+                    : role === 'judge'
+                      ? 'Use execution connection'
+                      : 'Use deployment default'}
                 </option>
                 {configuration.connections.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -99,6 +104,10 @@ export function ProviderSettings() {
               </select>
             </label>
           ))}
+          <p className="text-sm text-muted">
+            The optional summarizer receives selected run excerpts only when the review evidence
+            exceeds 12,000 characters.
+          </p>
           <Button disabled={busy} onClick={() => void saveRoles()}>
             Save defaults
           </Button>

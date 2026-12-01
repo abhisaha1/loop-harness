@@ -40,6 +40,7 @@ export function createRuntime(
     canUseProvider?: (id: 'codex' | 'opencode') => boolean;
     prompts?: ReturnType<typeof openPromptStore>;
     reviewProvider?: Provider;
+    summarizeReview?: Parameters<typeof recordedRunReviewer>[1];
   } = {},
 ) {
   const actions = createActions(artifacts, options.collect, options.newsroom);
@@ -161,7 +162,7 @@ export function createRuntime(
   return {
     evolutionHistory: (id: string) => options.evolution?.history.list(id) ?? [],
     evolutionControls: options.evolution,
-    review: recordedRunReviewer(reviewServices),
+    review: recordedRunReviewer(reviewServices, options.summarizeReview),
     reviewResources,
     testReview: improvementTester({
       ...reviewServices,

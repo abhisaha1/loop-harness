@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto';
 import { openCodeProvider, type OpenCodeProvider } from '../opencode-provider';
 import type { openProviderSettings } from '../provider-settings';
-import { openCodeBase, type ConnectionRole, type openConnectionStore } from './connection-store';
+import {
+  openCodeBase,
+  type DefaultConnectionRole,
+  type openConnectionStore,
+} from './connection-store';
 import type { openCredentials } from './credentials';
 
 export function providerConnections(
@@ -42,14 +46,14 @@ export function providerConnections(
       openCodeCatalog: id === 'opencode' && item.baseUrl.replace(/\/+$/, '') === openCodeBase,
     });
   }
-  function available(role: ConnectionRole) {
+  function available(role: DefaultConnectionRole) {
     const item = configured(connections.role(role));
     return Boolean(item?.model && (!item.requiresKey || source(item.id) !== 'missing'));
   }
-  function forRole(role: ConnectionRole, model?: string) {
+  function forRole(role: DefaultConnectionRole, model?: string) {
     return open(connections.role(role), model);
   }
-  function live(role?: ConnectionRole): OpenCodeProvider {
+  function live(role?: DefaultConnectionRole): OpenCodeProvider {
     const id = () => (role ? connections.role(role) : 'opencode');
     return {
       getModel: () => configured(id())?.model ?? '',

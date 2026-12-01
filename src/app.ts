@@ -171,6 +171,7 @@ function configureRuntime() {
       id === 'codex' ? execDefault === 'codex' : executionProvider() === 'opencode',
     prompts,
     reviewProvider: providers.live('judge'),
+    summarizeReview: instanceSettings.summarizeReview,
     capabilities,
     secretNames: () => credentials.scripts().map(({ name }) => name),
   });

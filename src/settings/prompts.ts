@@ -62,6 +62,12 @@ An independent evaluator will test the proposal before activation.`,
       'This is a baseline problem check. A learning may describe a problem and recommend a fix. Set supported to true when the evidence reproduces the problem or demonstrates the opportunity. The baseline does not need to implement the suggested fix. That will be tested later on the candidate. ' +
       'For a conditional recommendation, if the replay input meets the condition and the baseline omits the recommended behavior, that omission supports trying a change. Cite the output that demonstrates the omission.',
   },
+  reviewSummary: {
+    title: 'Run context summarizer',
+    context:
+      'Selected run excerpts, workflow goal, and focused step. Returns evidence-linked notes.',
+    text: 'Extract the key facts needed to analyze the run. Prioritize observed failures, the handoff feeding the affected step, and the tools or connector results that explain the outcome.',
+  },
   review: {
     title: 'Recorded run reviewer',
     context:

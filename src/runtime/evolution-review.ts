@@ -1,3 +1,4 @@
+import type { ReviewSummarizer } from '../improvements/review-summarizer';
 import type { PromptSnapshot } from '../settings/prompts';
 import type { openArtifacts } from '../artifacts';
 import type { EvolutionControls } from '../evolution-config';
@@ -18,20 +19,23 @@ export class ReviewRequestError extends Error {
   }
 }
 
-export function recordedRunReviewer(options: {
-  versions: ReturnType<typeof openVersions>;
-  history: ReturnType<typeof openRunHistory>;
-  artifacts: ReturnType<typeof openArtifacts>;
-  memory?: ReturnType<typeof openMemory>;
-  evolution?: EvolutionControls;
-  provider?: Provider;
-  resources: (
-    graph: NonNullable<ReturnType<ReturnType<typeof openVersions>['get']>>,
-  ) => Promise<ReviewResources>;
-  busy: () => boolean;
-  snapshot?: () => PromptSnapshot;
-  reserve: (work: Promise<unknown>) => void;
-}) {
+export function recordedRunReviewer(
+  options: {
+    versions: ReturnType<typeof openVersions>;
+    history: ReturnType<typeof openRunHistory>;
+    artifacts: ReturnType<typeof openArtifacts>;
+    memory?: ReturnType<typeof openMemory>;
+    evolution?: EvolutionControls;
+    provider?: Provider;
+    resources: (
+      graph: NonNullable<ReturnType<ReturnType<typeof openVersions>['get']>>,
+    ) => Promise<ReviewResources>;
+    busy: () => boolean;
+    snapshot?: () => PromptSnapshot;
+    reserve: (work: Promise<unknown>) => void;
+  },
+  summarize?: ReviewSummarizer,
+) {
   const { versions, history, artifacts, memory, evolution, provider } = options;
   return async (id: string, version: string, clientSignal: AbortSignal, runId?: string) => {
     if (!provider || !evolution)
@@ -52,7 +56,17 @@ export function recordedRunReviewer(options: {
       throw new ReviewRequestError('Select a recorded run of this workflow version.', 404);
     if (run.source !== 'native' || !['succeeded', 'failed', 'blocked'].includes(run.state))
       throw new ReviewRequestError('Select a successful, failed, or blocked run.', 409);
-    const evidence = recordedReviewEvidence(id, run.id, history.events(run.id), artifacts, memory);
+    const connectorSteps = new Set(
+      graph.nodes.filter((node) => node.type === 'action').map((node) => node.id),
+    );
+    const evidence = recordedReviewEvidence(
+      id,
+      run.id,
+      history.events(run.id),
+      artifacts,
+      memory,
+      connectorSteps,
+    );
     if (!evidence.sources.length)
       throw new ReviewRequestError('That run has no saved inputs or outputs to review.', 409);
     const signal = AbortSignal.any([clientSignal, AbortSignal.timeout(60000)]);
@@ -60,7 +74,7 @@ export function recordedRunReviewer(options: {
     const task = options
       .resources(graph)
       .then((catalog) =>
-        reviewRecordedRun(provider, graph, run.id, evidence, signal, catalog, prompts),
+        reviewRecordedRun(provider, graph, run.id, evidence, signal, catalog, prompts, summarize),
       )
       .then((review) => {
         if (signal.aborted)
