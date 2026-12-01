@@ -90,7 +90,11 @@ export function configureAgents(
         throw new EvolutionFailure('The suggested artifact name is already in use.');
       usedNames.add(name);
     }
-    const settingsChanges = settings.flatMap(({ key, label, fallback }) => {
+    const settingsChanges = settings.flatMap<{
+      label: string;
+      currentValue: string | number;
+      suggestedValue: string | number;
+    }>(({ key, label, fallback }) => {
       const currentValue = current[key] ?? fallback;
       const suggestedValue = updated[key] ?? fallback;
       return currentValue === suggestedValue ? [] : [{ label, currentValue, suggestedValue }];
