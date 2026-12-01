@@ -29,6 +29,12 @@ Use this skill when an Agent step needs to inspect or interact with a live web p
 - Inspect one relevant section or element at a time. Avoid repeated full snapshots or reads of the entire page. Reuse the URL, title, and evidence already collected unless the page changed or a fresh reference is needed.
 - If a page repeatedly fails or produces noisy output, use another suitable source when the task allows. Preserve the verified results you already have.
 
+## Read public sources efficiently
+
+- If the workflow grants a dedicated web search tool, use it for discovery. Collect a small set of direct source URLs from the results. Treat search snippets as leads and verify claims against the source itself.
+- When you already have a public article or document URL, try a bounded direct read first. For example, `{"argv":["read","https://example.com/article","--allowed-domains","example.com","--max-output","4000"]}`. Replace both the URL and allowed hostname with those of the source. Keep a direct read per source unless another section is needed.
+- If the extracted text is too broad, use `--filter <relevant heading or topic>` to narrow the read. If the response is empty or the relevant text needs the rendered page, use `open` and inspect the active tab. Respect sign-in, paywalls, and other access controls.
+
 ## Recover from navigation timeouts
 
 - A timeout waiting for the load event can leave the destination open. Check `{"argv":["get","url"]}` and take a compact snapshot before retrying. Continue if the intended page and the relevant content are already available.
