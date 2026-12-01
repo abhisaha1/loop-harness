@@ -34,15 +34,10 @@ export async function executeClaim(
   let cursor = storedCursor ?? start(graph, version);
   let loop: LoopState = cursor.loop ?? initialLoop();
   const previous = history.get(claim.id);
-  if (!previous)
-    history.start(
-      graph.id,
-      version,
-      cursor.nodeId,
-      Date.now(),
-      claim.id,
-      queue.runtime.state(graph.id)?.nextAt,
-    );
+  const nextAt = queue.runtime.state(graph.id)?.nextAt ?? null;
+  if (previous?.state === 'queued')
+    history.beginQueued(claim.id, cursor.nodeId, Date.now(), nextAt);
+  else if (!previous) history.start(graph.id, version, cursor.nodeId, Date.now(), claim.id, nextAt);
   const signal = AbortSignal.timeout(14 * 60 * 1000);
   const action = actions.forRun(graph.id, claim.id, signal);
   while (true) {

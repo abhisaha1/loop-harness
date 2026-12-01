@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+import { Settings2, X } from 'lucide-react';
 import { StepFields } from './step-fields';
 import { ActionFields } from './action-fields';
 import { Button } from '../components/ui/button';
@@ -5,186 +7,171 @@ import { Input } from '../components/ui/input';
 import { Textarea } from '../components/ui/textarea';
 import type { WorkspaceState } from './use-workspace';
 import { StepConnections } from './step-connections';
-import { StepHistory } from './step-history';
+import { connectWorkflowSteps } from './graph-editing';
+import type { WorkflowNode } from './saved-graph';
 
-import { Settings2, X, Play } from 'lucide-react';
-export function JobInspector({
-  inspect,
-  setInspect,
-  active,
-  inspectorTab,
-  setInspectorTab,
-  setNodes,
-  selected,
-  instructions,
-  setInstructions,
-  nodes,
-  skills,
-  capabilities,
-  executorSecrets,
-  runEvents,
-  currentRun,
-  edges,
-  connect,
-  removeStep,
-  removeEdge,
-}: WorkspaceState) {
-  const stepEvents = runEvents.filter((event) => event.nodeId === selected);
+export function StepEditor({ inspect, active, selectedWorkflow, ...workspace }: WorkspaceState) {
+  if (!inspect || !active || selectedWorkflow?.archived) return null;
+  return <Editor key={active.id} step={active} workspace={workspace} />;
+}
+
+function Editor({
+  step,
+  workspace,
+}: {
+  step: NonNullable<WorkspaceState['active']>;
+  workspace: Omit<WorkspaceState, 'inspect' | 'active' | 'selectedWorkflow'>;
+}) {
+  const {
+    instructions,
+    nodes,
+    skills,
+    capabilities,
+    executorSecrets,
+    setNodes,
+    setInstructions,
+    setEdges,
+    setInspect,
+    setMessage,
+    removeStep,
+  } = workspace;
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [label, setLabel] = useState(step.data.label);
+  const [prompt, setPrompt] = useState(instructions[step.id] ?? '');
+  const [spec, setSpec] = useState(step.data.spec);
+  const [edges, changeEdges] = useState(workspace.edges);
+  const [remove, setRemove] = useState(false);
+
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  const close = () => dialog.current?.close();
+  function save() {
+    if (remove) {
+      removeStep(step.id);
+      return;
+    }
+    setNodes((items) =>
+      items.map((item) =>
+        item.id === step.id
+          ? {
+              ...item,
+              data: {
+                ...item.data,
+                label,
+                spec,
+                provider: spec?.type === 'agent' ? spec.provider : item.data.provider,
+              },
+            }
+          : item,
+      ),
+    );
+    setInstructions((previous) => ({ ...previous, [step.id]: prompt }));
+    setEdges(edges);
+    setMessage('Step updated. Save changes to update the workflow.');
+    close();
+  }
+
   return (
-    <>
-      {inspect && (
-        <button
-          aria-label="Close inspector"
-          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
-          onClick={() => setInspect(false)}
-        />
-      )}
-      <aside
-        className={
-          (inspect ? 'block' : 'hidden') +
-          ' fixed inset-x-0 bottom-0 z-40 max-h-[75dvh] overflow-auto rounded-t-xl border border-border bg-sidebar lg:static lg:block lg:w-[292px] lg:max-h-none lg:rounded-none lg:border-y-0 lg:border-r-0'
-        }
-      >
-        <div className="flex h-11 items-center justify-between border-b border-border px-4 text-xs text-muted">
-          <span className="flex items-center gap-2">
-            <Settings2 size={14} /> Job inspector
-          </span>
+    <dialog
+      ref={dialog}
+      aria-labelledby="step-editor-title"
+      onClose={() => setInspect(false)}
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden border border-border bg-background text-foreground shadow-2xl backdrop:bg-black/65 sm:m-auto sm:h-[min(48rem,90dvh)] sm:w-[min(46rem,92vw)] sm:rounded-xl"
+    >
+      <div className="flex h-full flex-col">
+        <header className="flex items-center justify-between gap-3 border-b border-border p-4">
+          <h2 id="step-editor-title" className="flex min-w-0 items-center gap-2 font-semibold">
+            <Settings2 size={17} className="shrink-0 text-primary" />
+            <span className="truncate">Configure {step.data.label}</span>
+          </h2>
           <Button
+            type="button"
             variant="ghost"
             size="icon"
-            className="lg:hidden"
-            aria-label="Close inspector"
-            onClick={() => setInspect(false)}
+            aria-label="Close configuration"
+            onClick={close}
           >
-            <X size={15} />
+            <X size={17} />
           </Button>
-        </div>
-        {active ? (
-          <>
-            <div className="px-4 pt-4 text-base font-semibold">{active.data.label}</div>
-            <div className="mt-3 flex border-b border-border px-2">
-              {['Configuration', 'Context', 'Step history'].map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setInspectorTab(t)}
-                  className={
-                    'px-2 py-2 text-[11px] ' +
-                    (inspectorTab === t ? 'border-b border-primary text-foreground' : 'text-muted')
+        </header>
+        <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4 text-sm sm:p-6">
+          {remove ? (
+            <p>Remove this step and its connections from the workflow draft?</p>
+          ) : (
+            <>
+              <label className="block">
+                Step name
+                <Input
+                  className="mt-1"
+                  value={label}
+                  onChange={(event) => setLabel(event.target.value)}
+                />
+              </label>
+              {spec?.type === 'action' ? (
+                <ActionFields
+                  node={spec}
+                  nodes={nodes}
+                  change={(key, value) =>
+                    setSpec({ ...spec, input: { ...spec.input, [key]: value } })
                   }
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-            <div className="space-y-4 p-4 text-xs">
-              {inspectorTab === 'Configuration' ? (
+                />
+              ) : (
                 <>
-                  <label className="block text-muted">
-                    Job name
-                    <Input
-                      className="mt-2"
-                      value={active.data.label}
-                      onChange={(e) =>
-                        setNodes((ns) =>
-                          ns.map((n) =>
-                            n.id === selected
-                              ? { ...n, data: { ...n.data, label: e.target.value } }
-                              : n,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                  {active.data.spec?.type === 'action' ? (
-                    <ActionFields
-                      node={active.data.spec}
-                      nodes={nodes}
-                      change={(key, value) =>
-                        setNodes((items) =>
-                          items.map((item) => {
-                            const spec = item.data.spec;
-                            if (item.id !== selected || spec?.type !== 'action') return item;
-                            return {
-                              ...item,
-                              data: {
-                                ...item.data,
-                                spec: { ...spec, input: { ...spec.input, [key]: value } },
-                              },
-                            };
-                          }),
-                        )
-                      }
-                    />
-                  ) : (
-                    (!active.data.spec || active.data.spec.type === 'agent') && (
-                      <label className="block text-muted">
-                        Instructions
-                        <Textarea
-                          className="mt-2"
-                          rows={5}
-                          value={instructions[selected] ?? ''}
-                          onChange={(e) =>
-                            setInstructions((v) => ({ ...v, [selected]: e.target.value }))
-                          }
-                        />
-                      </label>
-                    )
+                  {(!spec || spec.type === 'agent') && (
+                    <label className="block">
+                      Instructions
+                      <Textarea
+                        className="mt-1"
+                        rows={8}
+                        value={prompt}
+                        onChange={(event) => setPrompt(event.target.value)}
+                      />
+                    </label>
                   )}
-                  {active.data.spec && active.data.spec.type !== 'action' && (
+                  {spec && (
                     <StepFields
-                      node={active.data.spec}
+                      node={spec}
                       skills={skills}
                       capabilities={capabilities}
                       secrets={executorSecrets}
-                      change={(spec) =>
-                        setNodes((items) =>
-                          items.map((item) =>
-                            item.id === selected
-                              ? {
-                                  ...item,
-                                  data: {
-                                    ...item.data,
-                                    spec,
-                                    provider:
-                                      spec.type === 'agent' ? spec.provider : item.data.provider,
-                                  },
-                                }
-                              : item,
-                          ),
-                        )
-                      }
+                      change={(node: WorkflowNode) => setSpec(node)}
                     />
                   )}
-                  <div className="flex justify-between text-muted">
-                    Provider <span className="text-foreground">{active.data.provider}</span>
-                  </div>
-                  <div className="flex justify-between text-muted">
-                    Job type <span className="text-foreground">{active.data.kind}</span>
-                  </div>
-                  <Button disabled variant="outline" className="w-full">
-                    <Play size={13} /> Run standalone
-                  </Button>
-                  <StepConnections
-                    active={active}
-                    edges={edges}
-                    nodes={nodes}
-                    selected={selected}
-                    connect={connect}
-                    removeEdge={removeEdge}
-                    removeStep={removeStep}
-                  />
                 </>
-              ) : inspectorTab === 'Context' ? (
-                <p className="text-muted">Target: 4K tokens. No execution context yet.</p>
-              ) : (
-                <StepHistory events={stepEvents} workflowId={currentRun?.workflowId} />
               )}
-            </div>
-          </>
-        ) : (
-          <p className="p-4 text-xs text-muted">Select a job to inspect it.</p>
-        )}
-      </aside>
-    </>
+              <StepConnections
+                active={step}
+                selected={step.id}
+                nodes={nodes}
+                edges={edges}
+                connect={(connection) =>
+                  changeEdges((items) =>
+                    connectWorkflowSteps(
+                      items,
+                      connection.source,
+                      connection.target,
+                      spec?.type === 'condition',
+                      connection,
+                    ),
+                  )
+                }
+                removeEdge={(id) => changeEdges((items) => items.filter((edge) => edge.id !== id))}
+                removeStep={() => setRemove(true)}
+              />
+            </>
+          )}
+        </div>
+        <footer className="flex shrink-0 justify-end gap-2 border-t border-border p-4">
+          <Button type="button" variant="outline" onClick={remove ? () => setRemove(false) : close}>
+            {remove ? 'Keep step' : 'Cancel'}
+          </Button>
+          <Button type="button" onClick={save} disabled={!remove && !label.trim()}>
+            {remove ? 'Remove step' : 'Save step'}
+          </Button>
+        </footer>
+      </div>
+    </dialog>
   );
 }

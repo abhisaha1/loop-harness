@@ -1,8 +1,11 @@
+import { useState } from 'react';
+import { Workflow, Plus, Search, Layers, MoreHorizontal, Sparkles, Settings } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
+import type { SavedWorkflow } from './api';
 import type { WorkspaceState } from './use-workspace';
+import { WorkflowTrashDialog } from './workflow-trash-dialog';
 
-import { Workflow, Plus, Search, Layers, Circle, Sparkles, Settings } from 'lucide-react';
 export function Sidebar({
   nav,
   setNav,
@@ -11,11 +14,66 @@ export function Sidebar({
   setProviderSettingsOpen,
   query,
   setQuery,
-  name,
   saved,
   selectedWorkflow,
   load,
+  setSaved,
+  setMessage,
 }: WorkspaceState) {
+  const [target, setTarget] = useState<SavedWorkflow>();
+  const [menu, setMenu] = useState('');
+  const visible = saved.filter((item) =>
+    item.graph.goal.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  function renderWorkflow(item: SavedWorkflow) {
+    const id = item.graph.id;
+    const selected = id === selectedWorkflow?.graph.id;
+    return (
+      <li key={id} className={'rounded-md ' + (selected ? 'bg-accent ring-1 ring-border' : '')}>
+        <div className="flex items-start">
+          <button
+            type="button"
+            aria-current={selected ? 'page' : undefined}
+            className="flex min-w-0 flex-1 items-start gap-2 px-2 py-2.5 text-left text-sm hover:bg-accent/70 focus-visible:outline focus-visible:outline-primary"
+            onClick={() => {
+              setMenu('');
+              load(item);
+            }}
+          >
+            <Layers className="mt-1 shrink-0 text-muted" size={14} />
+            <span className="min-w-0 break-words">{item.graph.goal}</span>
+          </button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-expanded={menu === id}
+            aria-label={'Actions for ' + item.graph.goal}
+            className="shrink-0"
+            onClick={() => setMenu(menu === id ? '' : id)}
+          >
+            <MoreHorizontal size={17} />
+          </Button>
+        </div>
+        {menu === id && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className={'mb-1 ml-7 ' + (item.archived ? '' : 'text-red-300')}
+            onClick={() => {
+              setMenu('');
+              setTarget(item);
+            }}
+          >
+            {item.archived ? 'Restore workflow' : 'Delete workflow'}
+          </Button>
+        )}
+      </li>
+    );
+  }
+  const workflows = visible.filter((item) => !item.archived);
+  const trash = visible.filter((item) => item.archived);
   return (
     <>
       {nav && (
@@ -26,9 +84,10 @@ export function Sidebar({
         />
       )}
       <aside
+        aria-label="Workflows"
         className={
           (nav ? 'flex' : 'hidden') +
-          ' fixed inset-y-0 left-0 z-40 w-[224px] flex-col border-r border-border bg-sidebar p-3 lg:static lg:flex'
+          ' fixed inset-y-0 left-0 z-40 w-[min(85vw,300px)] shrink-0 flex-col border-r border-border bg-sidebar p-3 lg:static lg:flex lg:w-[clamp(224px,22vw,272px)]'
         }
       >
         <div className="flex items-center gap-2 px-2 py-2 font-semibold">
@@ -38,8 +97,7 @@ export function Sidebar({
           Loop Harness
         </div>
         <Button
-          className="mt-5 w-full justify-start"
-          variant="outline"
+          className="mt-3 w-full justify-start"
           onClick={() => {
             setCreating(true);
             setNav(false);
@@ -47,67 +105,74 @@ export function Sidebar({
         >
           <Plus size={14} /> New workflow
         </Button>
-        <Button
-          className="mt-2 w-full justify-start"
-          variant="ghost"
-          onClick={() => {
-            setSkillsOpen(true);
-            setNav(false);
-          }}
-        >
-          <Sparkles size={14} /> Skills
-        </Button>
-        <Button
-          className="mt-1 w-full justify-start"
-          variant="ghost"
-          onClick={() => {
-            setProviderSettingsOpen(true);
-            setNav(false);
-          }}
-        >
-          <Settings size={14} /> AI model settings
-        </Button>
-        <div className="relative mt-3">
+        <div className="relative my-3">
           <Search size={14} className="absolute left-2.5 top-2.5 text-muted" />
           <Input
             className="pl-8"
+            aria-label="Search workflows"
             placeholder="Search workflows"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(event) => setQuery(event.target.value)}
           />
         </div>
-        <div className="mt-6 px-2 text-[11px] font-medium text-muted">Workflows</div>
-        <p className="mt-1 px-2 text-[10px] text-muted">
-          Flat list: each entry is independent; canvas boxes are its steps.
-        </p>
-        {!selectedWorkflow && name.toLowerCase().includes(query.toLowerCase()) && (
-          <div className="mt-2 flex items-center gap-2 rounded px-2 py-2 text-xs text-muted">
-            <Circle size={10} /> Current draft · <span className="truncate">{name}</span>
-          </div>
-        )}
-        {saved
-          .filter((s) => s.graph.goal.toLowerCase().includes(query.toLowerCase()))
-          .map((s) => (
-            <Button
-              key={s.version}
-              variant="ghost"
-              className={
-                'mt-1 w-full justify-start ' +
-                (selectedWorkflow?.version === s.version ? 'bg-accent' : '')
-              }
-              onClick={() => load(s)}
-            >
-              <Layers size={14} />
-              <span className="min-w-0 flex-1 truncate text-left">{s.graph.goal}</span>
-              <span className="text-[9px] text-muted">{s.graph.id.slice(0, 6)}</span>
-            </Button>
-          ))}
-        <div className="mt-auto border-t border-border px-2 pt-3 text-xs text-muted">
-          <div className="flex items-center gap-2 text-foreground">
-            <span className="size-1.5 rounded-full bg-emerald-400" /> Local workspace
-          </div>
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-1 pb-3">
+          <ul className="space-y-1">
+            {workflows.map(renderWorkflow)}
+            {!workflows.length && (
+              <li className="px-2 py-3 text-sm text-muted">
+                {query ? 'No matching workflows' : 'No saved workflows'}
+              </li>
+            )}
+          </ul>
+          {trash.length > 0 && (
+            <details className="border-t border-border pt-3">
+              <summary className="cursor-pointer px-2 pb-2 text-sm text-muted">
+                Trash ({trash.length})
+              </summary>
+              <ul className="space-y-1">{trash.map(renderWorkflow)}</ul>
+            </details>
+          )}
+        </div>
+        <div className="shrink-0 border-t border-border pt-2">
+          <Button
+            variant="ghost"
+            className="w-full justify-start"
+            onClick={() => {
+              setSkillsOpen(true);
+              setNav(false);
+            }}
+          >
+            <Sparkles size={14} /> Skills
+          </Button>
+          <Button
+            variant="ghost"
+            className="w-full justify-start"
+            onClick={() => {
+              setProviderSettingsOpen(true);
+              setNav(false);
+            }}
+          >
+            <Settings size={14} /> AI model settings
+          </Button>
         </div>
       </aside>
+      {target && (
+        <WorkflowTrashDialog
+          item={target}
+          close={() => setTarget(undefined)}
+          changed={(item) => {
+            setSaved((all) =>
+              all.map((current) => (current.graph.id === item.graph.id ? item : current)),
+            );
+            if (selectedWorkflow?.graph.id === item.graph.id) load(item, false);
+            setMessage(
+              item.archived
+                ? 'Workflow moved to Trash.'
+                : 'Workflow restored. Its schedule is paused.',
+            );
+          }}
+        />
+      )}
     </>
   );
 }

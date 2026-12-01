@@ -4,22 +4,21 @@ import type { StepReceipt } from './run-api';
 type Props = {
   events: StepReceipt[];
   workflowId?: string;
+  showStep?: boolean;
 };
 
-export function StepHistory({ events, workflowId }: Props) {
+export function StepHistory({ events, workflowId, showStep }: Props) {
   if (!events.length)
-    return (
-      <p className="text-muted">
-        No executions of this step in the latest run. See workflow run history in the activity panel
-        below.
-      </p>
-    );
+    return <p className="text-muted">No step activity recorded for this run yet.</p>;
 
   return (
     <div className="space-y-3">
       {events.map((event, index) => (
         <article key={`${event.runId}-${index}`} className="border-b border-border pb-3">
-          <div className="font-medium text-foreground">{event.state}</div>
+          <div className="font-medium text-foreground">
+            {showStep && event.nodeId + ' · '}
+            {event.state}
+          </div>
           <p className="mt-1 whitespace-pre-wrap break-words text-muted">{event.summary}</p>
           <MissingRuntime state={event.state} summary={event.summary} />
           {event.input !== undefined && (

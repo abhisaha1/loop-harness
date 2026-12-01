@@ -34,6 +34,8 @@ export function recordedRunReviewer(options: {
       throw new ReviewRequestError('Configure OpenCode to review recorded runs.', 503);
     if (options.busy())
       throw new ReviewRequestError('Wait for the current agent run to finish.', 409);
+    if (versions.isArchived(id))
+      throw new ReviewRequestError('Restore the workflow before analyzing a run.', 409);
     if (version !== versions.head(id))
       throw new ReviewRequestError(
         'The workflow version changed. Reload the workflow and try again.',
