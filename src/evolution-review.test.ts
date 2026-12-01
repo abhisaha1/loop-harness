@@ -5,6 +5,7 @@ import { Hono } from 'hono';
 import { expect, test, vi } from 'vitest';
 import { workflow } from '../packages/shared/index';
 import { openArtifacts } from './artifacts';
+import { createCapabilityRegistry } from './executor/registry';
 import { configureEvolution } from './evolution-config';
 import { openMemory } from './memory';
 import type { Provider } from './providers';
@@ -47,8 +48,11 @@ test('reviews a tool-enabled workflow from its saved run without granting tools 
     summary: JSON.stringify({
       reason: 'One item is unverified.',
       recommendation: {
-        step: 'research',
-        instructions: 'Collect and verify sources.',
+        change: {
+          kind: 'update_prompt',
+          step: 'research',
+          instructions: 'Collect and verify sources.',
+        },
         evidenceId: 'output-3',
         quote: 'An unverified article',
       },
@@ -59,6 +63,16 @@ test('reviews a tool-enabled workflow from its saved run without granting tools 
     evolution: controls,
     memory,
     providers: { opencode: { run } },
+    capabilities: createCapabilityRegistry([
+      {
+        id: 'browser',
+        name: 'Browser',
+        description: 'Tool access',
+        tools: ['Bash'],
+        available: true,
+        createTools: () => [],
+      },
+    ]),
   });
   const app = new Hono();
   registerRuntimeRoutes(app, versions, runtime, artifacts);
@@ -112,8 +126,10 @@ test('reviews a tool-enabled workflow from its saved run without granting tools 
     expect(result.review).toMatchObject({
       runId,
       recommendation: {
-        currentInstructions: 'Collect sources',
-        instructions: 'Collect and verify sources.',
+        preview: {
+          currentInstructions: 'Collect sources',
+          instructions: 'Collect and verify sources.',
+        },
         evidenceKind: 'JSON artifact',
       },
     });
@@ -124,13 +140,55 @@ test('reviews a tool-enabled workflow from its saved run without granting tools 
     expect(prompt).toContain('Check the source first.');
     expect(prompt).toContain('Collect original publication dates.');
     expect(versions.head(graph.id)).toBe(version);
+    const choose = (reviewId: number, accept: boolean) =>
+      app.request(route + '/decision', {
+        method: 'POST',
+        body: JSON.stringify({ version, reviewId, accept }),
+      });
+    const no = await choose(result.review.id, false);
+    expect(no.status).toBe(200);
+    expect((await no.json()).review.decision.choice).toBe('no');
+    expect(versions.head(graph.id)).toBe(version);
+    expect((await choose(result.review.id, true)).status).toBe(409);
+
+    run.mockResolvedValueOnce({
+      status: 'success',
+      summary: JSON.stringify({
+        reason: 'One item is unverified.',
+        recommendation: {
+          change: {
+            kind: 'add_step',
+            step: 'verify',
+            after: 'research',
+            instructions: 'Check the recorded sources.',
+          },
+          evidenceId: 'output-3',
+          quote: 'An unverified article',
+        },
+      }),
+    });
+    const nextReview = await app.request(route, {
+      method: 'POST',
+      body: JSON.stringify({ version }),
+    });
+    const added = (await nextReview.json()).review;
+    expect(added.recommendation.preview.addedEdges).toEqual([
+      { from: 'research', to: 'verify', when: 'always' },
+    ]);
+    const yes = await choose(added.id, true);
+    expect(yes.status).toBe(200);
+    const approved = await yes.json();
+    expect(approved.review.decision).toEqual({ choice: 'yes', version: approved.applied.version });
+    expect(versions.head(graph.id)).toBe(approved.applied.version);
+    const active = versions.get(graph.id, approved.applied.version);
+    expect(active?.status).toBe('active');
+    expect(active?.nodes[0]).toEqual(graph.nodes[0]);
+    expect(active?.nodes[1]).toMatchObject({ id: 'verify', provider: 'opencode' });
+    expect(active?.nodes[1]).not.toHaveProperty('capabilities');
+    expect(active?.edges).toEqual([{ from: 'research', to: 'verify', when: 'always' }]);
     expect(controls.history.listExperiments(graph.id)).toHaveLength(0);
-    expect(await (await app.request(route)).json()).toEqual(result);
-    expect(
-      (await app.request(route, { method: 'POST', body: JSON.stringify({ version: 'stale' }) }))
-        .status,
-    ).toBe(409);
-    expect(run).toHaveBeenCalledOnce();
+    expect((await choose(added.id, true)).status).toBe(409);
+    expect((await (await app.request(route)).json()).review.decision.choice).toBe('yes');
   } finally {
     await runtime.close();
     versions.close();

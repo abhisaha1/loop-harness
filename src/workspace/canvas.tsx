@@ -20,6 +20,8 @@ export function WorkflowCanvas({
   runEvents,
   selectedWorkflow,
   version,
+  load,
+  setSaved,
 }: WorkspaceState) {
   const [stepMenuOpen, setStepMenuOpen] = useState(false);
   const focusedFailure = useRef('');
@@ -119,6 +121,12 @@ export function WorkflowCanvas({
             key={selectedWorkflow.graph.id}
             workflowId={selectedWorkflow.graph.id}
             version={version}
+            onApplied={(item) => {
+              setSaved((all) =>
+                all.map((current) => (current.graph.id === item.graph.id ? item : current)),
+              );
+              load(item, false);
+            }}
           />
         )}
       </section>

@@ -1,5 +1,4 @@
-import { useId, useRef, useState } from 'react';
-import { Button } from '../components/ui/button';
+import { useEffect, useState } from 'react';
 import { EvolutionForm, type EvolutionStatus as Status } from './evolution-form';
 
 async function json(response: Response) {
@@ -9,8 +8,6 @@ async function json(response: Response) {
 }
 
 export function EvolutionControls({ workflowId }: { workflowId: string }) {
-  const heading = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
   const [status, setStatus] = useState<Status>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -22,8 +19,7 @@ export function EvolutionControls({ workflowId }: { workflowId: string }) {
     setError(problem instanceof Error ? problem.message : 'Evolution request failed.');
   }
 
-  async function open() {
-    dialog.current?.showModal();
+  async function load() {
     setStatus(undefined);
     setError('');
     setMessage('');
@@ -77,39 +73,25 @@ export function EvolutionControls({ workflowId }: { workflowId: string }) {
     }
   }
 
+  useEffect(() => {
+    void load();
+  }, [settingsUrl]);
+
   return (
-    <div className="my-2">
-      <Button size="sm" variant="outline" type="button" disabled={busy} onClick={() => void open()}>
-        Configure evolution
-      </Button>
-      <dialog
-        ref={dialog}
-        aria-labelledby={heading}
-        className="m-auto max-h-[85dvh] w-11/12 max-w-lg overflow-y-auto rounded-lg border border-border bg-background p-5 text-foreground shadow-xl backdrop:bg-black/60"
-      >
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 id={heading} className="text-base font-semibold">
-            Workflow evolution
-          </h2>
-          <form method="dialog">
-            <Button size="sm" variant="outline" type="submit">
-              Close
-            </Button>
-          </form>
-        </div>
-        {!status && busy && <p role="status">Loading settings…</p>}
-        {status && <EvolutionForm status={status} busy={busy} save={save} />}
-        {message && (
-          <p className="mt-3" role="status">
-            {message}
-          </p>
-        )}
-        {error && (
-          <p className="mt-3" role="alert">
-            {error}
-          </p>
-        )}
-      </dialog>
+    <div className="max-w-2xl">
+      <h3 className="mb-3 text-base font-semibold">Automatic evolution</h3>
+      {!status && busy && <p role="status">Loading settings…</p>}
+      {status && <EvolutionForm status={status} busy={busy} save={save} />}
+      {message && (
+        <p className="mt-3" role="status">
+          {message}
+        </p>
+      )}
+      {error && (
+        <p className="mt-3" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

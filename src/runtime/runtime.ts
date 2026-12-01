@@ -148,6 +148,7 @@ export function createRuntime(
     evolutionHistory: (id: string) => options.evolution?.history.list(id) ?? [],
     evolutionControls: options.evolution,
     review,
+    canApplyReview: (id: string) => !closed && !active && !queue.runtime.hasPending(id),
     latestLearning: (id: string) => options.memory?.latest(id),
     capabilities: actions.capabilities,
     validate,
