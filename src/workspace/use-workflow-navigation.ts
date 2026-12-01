@@ -29,7 +29,16 @@ export function useWorkflowNavigation(props: Props) {
       const item = match && saved.current.find((entry) => entry.graph.id === match[1]);
       if (item) load.current(item, false);
     }
-    window.addEventListener('popstate', selectFromUrl);
+    function onNavigate(event: PopStateEvent) {
+      if (event.state?.returningFromSettings) {
+        const state = { ...event.state };
+        delete state.returningFromSettings;
+        window.history.replaceState(state, '');
+        return;
+      }
+      selectFromUrl();
+    }
+    window.addEventListener('popstate', onNavigate);
     fetch('/api/workflows?trash=include')
       .then(async (response) => {
         if (!response.ok) throw Error('API unavailable');
@@ -39,6 +48,6 @@ export function useWorkflowNavigation(props: Props) {
         selectFromUrl();
       })
       .catch(() => props.setMessage('Workflow API unavailable'));
-    return () => window.removeEventListener('popstate', selectFromUrl);
+    return () => window.removeEventListener('popstate', onNavigate);
   }, []);
 }

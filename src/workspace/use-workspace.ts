@@ -9,7 +9,7 @@ import { createWorkflowActions } from './use-workflow-actions';
 import { useWorkflowNavigation } from './use-workflow-navigation';
 import { useWorkflowGraph } from './use-workflow-graph';
 import { useWorkspaceResources } from './use-workspace-resources';
-export function useWorkspace() {
+export function useWorkspace(settingsOpen = false) {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const history = useRunHistory();
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
@@ -30,7 +30,6 @@ export function useWorkspace() {
   );
   const [creating, setCreating] = useState(false),
     [skillsOpen, setSkillsOpen] = useState(false),
-    [providerSettingsOpen, setProviderSettingsOpen] = useState(false),
     [draft, setDraft] = useState(''),
     [name, setName] = useState('AI reading inbox'),
     [schedule, setSchedule] = useState<Workflow['schedule']>({ type: 'manual' }),
@@ -42,7 +41,7 @@ export function useWorkspace() {
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
     [events, setEvents] = useState<{ nodeId: string; state: string; summary: string }[]>([]);
-  const resources = useWorkspaceResources(setMessage);
+  const resources = useWorkspaceResources(setMessage, settingsOpen);
   function load(item: SavedWorkflow, navigate = true) {
     const g = item.graph;
     setSelectedWorkflow(item.version ? item : undefined);
@@ -158,8 +157,6 @@ export function useWorkspace() {
     setCreating,
     skillsOpen,
     setSkillsOpen,
-    providerSettingsOpen,
-    setProviderSettingsOpen,
     draft,
     setDraft,
     name,

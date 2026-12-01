@@ -10,15 +10,22 @@ export function workflowValidator(
   options: {
     providers?: Partial<Record<'mock' | 'codex' | 'opencode', Provider>>;
     capabilities?: CapabilityRegistry;
-    secretNames?: string[];
+    canUseProvider?: (id: 'codex' | 'opencode') => boolean;
+    secretNames?: string[] | (() => string[]);
     newsroom?: Newsroom;
   },
 ) {
   return function validate(graph: Workflow) {
     if (graph.schedule.type === 'cron')
       throw Error('Use a manual, daily, interval or continuous schedule');
+    const names =
+      typeof options.secretNames === 'function' ? options.secretNames() : options.secretNames;
     for (const node of graph.nodes) {
-      if (node.type === 'agent' && node.provider !== 'mock' && !options.providers?.[node.provider])
+      if (
+        node.type === 'agent' &&
+        node.provider !== 'mock' &&
+        (!options.providers?.[node.provider] || options.canUseProvider?.(node.provider) === false)
+      )
         throw Error('Provider unavailable for step ' + node.id);
       if (node.type === 'agent' && node.capabilities?.length) {
         if (node.provider !== 'opencode')
@@ -31,7 +38,7 @@ export function workflowValidator(
       }
       if (node.type === 'agent') {
         const secrets = node.secrets ?? [];
-        if (secrets.some((name) => !options.secretNames?.includes(name)))
+        if (secrets.some((name) => !names?.includes(name)))
           throw Error('A selected executor secret is not configured for step ' + node.id);
         if (secrets.length && !node.capabilities?.includes('scripts'))
           throw Error('Secrets can only be granted to a scripts capability on step ' + node.id);

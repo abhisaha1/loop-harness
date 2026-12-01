@@ -11,7 +11,7 @@ export function Sidebar({
   setNav,
   setCreating,
   setSkillsOpen,
-  setProviderSettingsOpen,
+  showSettings,
   query,
   setQuery,
   saved,
@@ -19,7 +19,7 @@ export function Sidebar({
   load,
   setSaved,
   setMessage,
-}: WorkspaceState) {
+}: WorkspaceState & { showSettings: () => void }) {
   const [target, setTarget] = useState<SavedWorkflow>();
   const [menu, setMenu] = useState('');
   const visible = saved.filter((item) =>
@@ -148,11 +148,11 @@ export function Sidebar({
             variant="ghost"
             className="w-full justify-start"
             onClick={() => {
-              setProviderSettingsOpen(true);
+              showSettings();
               setNav(false);
             }}
           >
-            <Settings size={14} /> AI model settings
+            <Settings size={14} /> Settings
           </Button>
         </div>
       </aside>

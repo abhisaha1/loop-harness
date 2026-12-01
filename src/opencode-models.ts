@@ -9,10 +9,13 @@ export async function getOpenCodeModels(
   apiKey: string,
   endpoint: string,
   request: typeof fetch = fetch,
+  options: { requiresKey?: boolean; allModels?: boolean } = {},
 ): Promise<OpenCodeModel[]> {
-  if (!apiKey) throw new Error('OpenCode API key is missing. Set OPENCODE_API_KEY.');
+  if (!apiKey && options.requiresKey !== false)
+    throw new Error('OpenCode API key is missing. Set OPENCODE_API_KEY.');
   const response = await request(endpoint, {
-    headers: { authorization: 'Bearer ' + apiKey },
+    headers: apiKey ? { authorization: 'Bearer ' + apiKey } : {},
+    redirect: 'error',
     signal: AbortSignal.timeout(15000),
   });
   if (!response.ok)
@@ -25,7 +28,9 @@ export async function getOpenCodeModels(
   if (!Array.isArray(body?.data)) throw new Error('OpenCode returned an invalid model list.');
   return body.data
     .filter(
-      (model: CatalogModel) => model.type === 'chat' || Boolean(model.api?.['chat-completions']),
+      (model: CatalogModel) =>
+        typeof model?.id === 'string' &&
+        (options.allModels || model.type === 'chat' || Boolean(model.api?.['chat-completions'])),
     )
     .map((model: CatalogModel) => ({
       id: String(model.id),
