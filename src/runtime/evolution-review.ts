@@ -60,7 +60,7 @@ export function recordedRunReviewer(options: {
         decision: review.recommendation ? 'review_suggestion' : 'review_no_change',
         experiment: review,
       });
-      return review;
+      return evolution.history.latestReview(id, version);
     });
     options.reserve(task);
     return task;

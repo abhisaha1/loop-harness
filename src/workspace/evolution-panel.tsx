@@ -1,132 +1,86 @@
-import { useEffect, useState } from 'react';
-import { EvolutionReview } from './evolution-review';
+import { useId, useRef, useState } from 'react';
+import { Button } from '../components/ui/button';
+import type { SavedWorkflow } from './api';
 import { EvolutionControls } from './evolution-controls';
+import { EvolutionHistory } from './evolution-history';
+import { EvolutionReview } from './evolution-review';
 
-type Event = {
-  id: number;
+const views = ['Recorded review', 'Automatic evolution', 'History'] as const;
+
+export function EvolutionPanel({
+  workflowId,
+  version,
+  onApplied,
+}: {
+  workflowId: string;
   version: string;
-  decision: string;
-  promoted: string | null;
-  payload: string;
-  created: number;
-};
+  onApplied: (workflow: SavedWorkflow) => void;
+}) {
+  const title = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState<(typeof views)[number]>('Recorded review');
 
-function scores(payload: string) {
-  try {
-    return JSON.parse(payload) as {
-      before?: { score: number; passed: boolean };
-      after?: { score: number; passed: boolean };
-      reason?: string;
-      phase?: string;
-      runId?: string;
-      evidence?: {
-        learningId: string;
-        runId: string;
-        step?: string;
-        source?: 'run' | 'fixture_replay';
-        quote?: string;
-        reason?: string;
-      };
-    } | null;
-  } catch {
-    return null;
-  }
-}
-
-export function EvolutionPanel({ workflowId, version }: { workflowId: string; version: string }) {
-  const [events, setEvents] = useState<Event[]>([]);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    let pending = false;
-    const controller = new AbortController();
-    async function refresh() {
-      if (pending) return;
-      pending = true;
-      try {
-        const response = await fetch(
-          '/api/workflows/' + encodeURIComponent(workflowId) + '/evolution',
-          {
-            signal: controller.signal,
-          },
-        );
-        if (!response.ok) throw Error('History unavailable');
-        const rows: Event[] = await response.json();
-        if (!cancelled) {
-          setEvents(rows);
-          setError(false);
-        }
-      } catch {
-        if (!cancelled) setError(true);
-      } finally {
-        pending = false;
-      }
-    }
-    void refresh();
-    const timer = setInterval(refresh, 5000);
-    return () => {
-      cancelled = true;
-      controller.abort();
-      clearInterval(timer);
-    };
-  }, [workflowId]);
-  const latest = events.find((event) => event.promoted);
   return (
-    <section className="max-h-[min(14rem,30dvh)] shrink-0 overflow-auto border-t border-border px-4 py-3 text-xs">
-      <details>
-        <summary className="cursor-pointer font-medium text-foreground">
-          Evolution · {events.length} recorded experiments
-        </summary>
-        <EvolutionReview workflowId={workflowId} version={version} />
-        <EvolutionControls workflowId={workflowId} />
-        {error && <p role="alert">Evolution history unavailable.</p>}
-        {!error && !events.length && <p>No experiments recorded yet.</p>}
-        {latest?.version === version && latest.promoted !== version && (
-          <p role="status">A newer version was activated. Reload the workflow before editing.</p>
-        )}
-        {events.map((event) => {
-          const result = scores(event.payload);
-          return (
-            <article key={event.id} className="mt-2 space-y-1 border-t border-border pt-2">
-              <div className="flex flex-wrap justify-between gap-2">
-                <strong>{event.decision.replaceAll('_', ' ')}</strong>
-                <span>{new Date(event.created).toLocaleString()}</span>
-              </div>
-              <div>
-                Version {event.version.slice(0, 8)}
-                {event.promoted ? ' → ' + event.promoted.slice(0, 8) : ''}
-              </div>
-              {result?.before && result.after && (
-                <div>
-                  Baseline {result.before.score}/100 · Candidate {result.after.score}/100
-                  {' · Checks: '}
-                  {result.after.passed ? 'passed' : 'failed'}
-                </div>
-              )}
-              {result?.evidence && (
-                <div className="text-muted">
-                  Learning {result.evidence.learningId.slice(0, 8)} · Run{' '}
-                  {result.evidence.runId.slice(0, 8)}
-                  {result.evidence.source === 'fixture_replay' ? ' · Fixture replay' : ''}
-                  {result.evidence.step ? ' · ' + result.evidence.step : ''}
-                  {result.evidence.quote && (
-                    <blockquote className="mt-1 border-l border-border pl-2">
-                      {result.evidence.quote}
-                    </blockquote>
-                  )}
-                </div>
-              )}
-              {result?.phase && (
-                <div>
-                  {result.phase}
-                  {result.runId ? ' · Run ' + result.runId.slice(0, 8) : ''}
-                </div>
-              )}
-              {result?.reason && <div>{result.reason.replaceAll('_', ' ')}</div>}
-            </article>
-          );
-        })}
-      </details>
-    </section>
+    <div className="shrink-0 border-t border-border px-4 py-2">
+      <Button
+        size="sm"
+        variant="outline"
+        type="button"
+        onClick={() => {
+          dialog.current?.showModal();
+          setOpen(true);
+        }}
+      >
+        Evolution
+      </Button>
+      <dialog
+        ref={dialog}
+        onClose={() => setOpen(false)}
+        aria-labelledby={title}
+        className="m-auto h-[min(48rem,90dvh)] w-11/12 max-w-6xl overflow-hidden rounded-xl border border-border bg-background text-foreground shadow-xl backdrop:bg-black/60"
+      >
+        <div className="flex h-full min-h-0 flex-col">
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
+            <h2 id={title} className="text-lg font-semibold">
+              Workflow evolution
+            </h2>
+            <form method="dialog">
+              <Button size="sm" type="submit" variant="outline">
+                Close
+              </Button>
+            </form>
+          </header>
+          <nav
+            aria-label="Evolution views"
+            className="flex shrink-0 gap-2 overflow-x-auto border-b border-border px-4 py-2 sm:px-6"
+          >
+            {views.map((item) => (
+              <Button
+                key={item}
+                size="sm"
+                type="button"
+                variant={view === item ? 'secondary' : 'ghost'}
+                aria-pressed={view === item}
+                onClick={() => setView(item)}
+              >
+                {item}
+              </Button>
+            ))}
+          </nav>
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 text-sm sm:p-6">
+            {open && view === 'Recorded review' && (
+              <EvolutionReview workflowId={workflowId} version={version} onApplied={onApplied} />
+            )}
+            {open && view === 'Automatic evolution' && (
+              <EvolutionControls workflowId={workflowId} />
+            )}
+            {open && view === 'History' && (
+              <EvolutionHistory workflowId={workflowId} version={version} />
+            )}
+          </div>
+        </div>
+      </dialog>
+    </div>
   );
 }

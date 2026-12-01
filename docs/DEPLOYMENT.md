@@ -175,8 +175,8 @@ using its bearer token. The token grants no login or dispatch permissions.
 
 ## Optional workflow evolution
 
-Evolution starts disabled. In the workflow canvas, expand **Evolution**, open
-**Configure evolution**, and choose **Enable and run**. Settings are saved per workflow.
+Automatic evolution starts disabled. Open **Evolution** below the workflow canvas,
+select **Automatic evolution**, and choose **Enable and run**. Settings are saved per workflow.
 The optional judge model defaults to the current OpenCode model. Existing deployments
 can continue to use the following environment settings as defaults for one workflow.
 
@@ -196,3 +196,11 @@ also supplies the baseline output for comparison with the candidate. An experime
 minutes. Both versions must pass the rubric and the candidate must improve by at
 least five points. Promotions and rollbacks are saved together with their receipts
 and shown in the workflow canvas.
+
+**Recorded review** uses the latest successful run of the saved workflow version.
+It compares saved inputs, outputs, and learning evidence without running the workflow
+or granting tools to the reviewer. A suggestion can update an agent prompt, add a
+text-only agent, or remove a redundant agent without removing a declared artifact.
+The popup previews the affected steps and connections. **Yes, apply** saves and
+activates a new version of the same workflow. **No, dismiss** records the decision
+in History without changing the graph.

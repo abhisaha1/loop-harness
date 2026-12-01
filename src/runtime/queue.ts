@@ -101,5 +101,14 @@ export function openRuntimeQueue(db: DatabaseSync) {
         .map((row) => String(row.id)),
     );
   }
-  return { register, state, enqueue, get, save, interrupt, cancelWorkflowPending };
+  function hasPending(workflow: string) {
+    return Boolean(
+      db
+        .prepare(
+          "SELECT 1 FROM scheduler_runs WHERE workflow_id=? AND state IN ('queued','running','waiting') LIMIT 1",
+        )
+        .get(workflow),
+    );
+  }
+  return { register, state, enqueue, get, save, interrupt, cancelWorkflowPending, hasPending };
 }

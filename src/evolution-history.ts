@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { restoreRecordedReview, type SavedRecordedReview } from './evolution-review';
 
 export type EvolutionEvent = {
   workflow: string;
@@ -42,17 +43,33 @@ export function openEvolutionHistory(path: string) {
     listExperiments(workflow: string) {
       return db
         .prepare(
-          "SELECT * FROM evolution_events WHERE workflow=? AND decision NOT IN ('review_suggestion','review_no_change') ORDER BY id DESC LIMIT 100",
+          "SELECT * FROM evolution_events WHERE workflow=? AND decision NOT GLOB 'review_*' ORDER BY id DESC LIMIT 100",
         )
         .all(workflow);
     },
-    latestReview(workflow: string, version: string) {
+    latestReview(workflow: string, version?: string): SavedRecordedReview | null {
       const row = db
         .prepare(
-          "SELECT payload FROM evolution_events WHERE workflow=? AND version=? AND decision IN ('review_suggestion','review_no_change') ORDER BY id DESC LIMIT 1",
+          "SELECT id,version,payload FROM evolution_events WHERE workflow=? AND (? IS NULL OR version=?) AND decision IN ('review_suggestion','review_no_change') ORDER BY id DESC LIMIT 1",
         )
-        .get(workflow, version);
-      return row ? (JSON.parse(String(row.payload)) as unknown) : null;
+        .get(workflow, version ?? null, version ?? null);
+      if (!row) return null;
+      const decision = db
+        .prepare(
+          "SELECT decision,promoted FROM evolution_events WHERE workflow=? AND version=? AND decision IN ('review_applied','review_dismissed') AND json_extract(payload,'$.reviewId')=? ORDER BY id DESC LIMIT 1",
+        )
+        .get(workflow, String(row.version), Number(row.id));
+      return {
+        ...restoreRecordedReview(JSON.parse(String(row.payload))),
+        id: Number(row.id),
+        version: String(row.version),
+        decision: decision
+          ? {
+              choice: decision.decision === 'review_applied' ? 'yes' : 'no',
+              version: typeof decision.promoted === 'string' ? decision.promoted : null,
+            }
+          : null,
+      };
     },
     close: () => db.close(),
   };
