@@ -16,6 +16,13 @@ function scores(payload: string) {
       before?: { score: number; passed: boolean };
       after?: { score: number; passed: boolean };
       reason?: string;
+      evidence?: {
+        learningId: string;
+        runId: string;
+        step?: string;
+        quote?: string;
+        reason?: string;
+      };
     } | null;
   } catch {
     return null;
@@ -89,6 +96,18 @@ export function EvolutionPanel({ workflowId, version }: { workflowId: string; ve
                   Baseline {result.before.score}/100 · Candidate {result.after.score}/100
                   {' · Checks: '}
                   {result.after.passed ? 'passed' : 'failed'}
+                </div>
+              )}
+              {result?.evidence && (
+                <div className="text-muted">
+                  Learning {result.evidence.learningId.slice(0, 8)} · Run{' '}
+                  {result.evidence.runId.slice(0, 8)}
+                  {result.evidence.step ? ' · ' + result.evidence.step : ''}
+                  {result.evidence.quote && (
+                    <blockquote className="mt-1 border-l border-border pl-2">
+                      {result.evidence.quote}
+                    </blockquote>
+                  )}
                 </div>
               )}
               {result?.reason && <div>{result.reason.replaceAll('_', ' ')}</div>}

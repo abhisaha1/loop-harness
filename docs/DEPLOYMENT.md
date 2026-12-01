@@ -188,8 +188,10 @@ can continue to use the following environment settings as defaults for one workf
 The configured OpenCode key is used for proposals and evaluations, which can incur
 provider charges. This initial mode is limited to text-only OpenCode graphs that
 use no skills, tool capabilities, selected secrets, or artifacts and do not run
-continuously. It evaluates a proposal after a successful run using the same fixture
-for the baseline and candidate. An experiment releases the agent slot within three
+continuously. After a successful run it checks the latest saved learning against that run’s
+recorded step output. It skips learnings already evaluated and proposes a change
+only when the check cites supporting evidence. The baseline and candidate use
+the same configured fixture. An experiment releases the agent slot within three
 minutes. Both versions must pass the rubric and the candidate must improve by at
 least five points. Promotions and rollbacks are saved together with their receipts
 and shown in the workflow canvas.

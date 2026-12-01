@@ -38,5 +38,13 @@ export function openMemory(path: string) {
       )
       .all(workflow);
   }
-  return { add, search, list, prune, close: () => db.close() };
+  function latest(workflow: string) {
+    const row = db
+      .prepare(
+        'SELECT id,body FROM learning_fts WHERE workflow=? ORDER BY CAST(created AS INTEGER) DESC, rowid DESC LIMIT 1',
+      )
+      .get(workflow);
+    return row ? { id: String(row.id), body: String(row.body) } : undefined;
+  }
+  return { add, search, list, latest, prune, close: () => db.close() };
 }

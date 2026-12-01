@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Workflow } from '../packages/shared/index';
 import { openCodeProvider, validateModel, type OpenCodeProvider } from './opencode-provider';
 import { createEvolutionEvaluator, isTextOnlyExperiment } from './evolution-evaluator';
+import { createLearningValidator } from './evolution-learning';
 import { createEvolutionProposer } from './evolution-proposer';
 import { openEvolutionHistory } from './evolution-history';
 import type { RuntimeEvolution } from './runtime/evolution';
@@ -119,6 +120,7 @@ export function configureEvolution(
         minimumImprovement: 5,
         history,
         propose: createEvolutionProposer(writer),
+        validateLearning: createLearningValidator(judge),
         evaluate: createEvolutionEvaluator(writer, judge, settings.rubric),
         isCurrent: () => JSON.stringify(read(graph)) === snapshot,
       };

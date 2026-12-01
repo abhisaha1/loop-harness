@@ -4,7 +4,7 @@ import { jsonArtifactBytes } from './json-artifact';
 
 export const optimizerPrompt = `You are a workflow optimization agent.
 Improve the fixed workflow goal and metric through measurable incremental changes.
-Analyze execution evidence and identify the most significant bottleneck.
+When execution evidence includes a validated learning, focus the proposal on that learning and its observed behavior.
 Propose one focused change: add or remove an agent, refine instructions,
 reorder steps, introduce validation or conditions, or improve handoffs.
 Explain the expected improvement using observed evidence.

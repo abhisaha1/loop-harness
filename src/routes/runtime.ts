@@ -12,7 +12,7 @@ export function registerRuntimeRoutes(
   runtime: ReturnType<typeof createRuntime>,
   artifacts: ReturnType<typeof openArtifacts>,
 ) {
-  registerEvolutionSettingsRoutes(app, store, runtime.evolutionControls);
+  registerEvolutionSettingsRoutes(app, store, runtime.evolutionControls, runtime.latestLearning);
   app.get('/api/workflows/:id/evolution', (c) =>
     c.json(runtime.evolutionHistory(c.req.param('id'))),
   );

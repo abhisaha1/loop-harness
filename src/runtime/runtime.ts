@@ -12,6 +12,7 @@ import type { Newsroom } from '../connectors/newsroom';
 import { createActions } from './actions';
 import { executeClaim } from './run';
 import { workflowValidator } from './validate';
+import { learningEvidence } from '../evolution-learning';
 import { evolveCompletedRun } from './evolution';
 import type { EvolutionControls } from '../evolution-config';
 import type { CapabilityRegistry } from '../executor/registry';
@@ -101,6 +102,9 @@ export function createRuntime(
             const experiment = options.evolution.forRun(graph);
             if (!experiment) return;
             const mayContinue = () => !closed && !queue.runtime.state(graph.id)?.paused;
+            const learning = options.memory?.latest(graph.id);
+            const evidence =
+              learning && learningEvidence(claim.id, learning, history.events(claim.id));
             await evolveCompletedRun(
               experiment,
               versions,
@@ -108,6 +112,7 @@ export function createRuntime(
               details.version,
               validate,
               mayContinue,
+              evidence,
             );
           } catch {
             console.error('Workflow evolution could not save a receipt');
@@ -136,6 +141,7 @@ export function createRuntime(
   return {
     evolutionHistory: (id: string) => options.evolution?.history.list(id) ?? [],
     evolutionControls: options.evolution,
+    latestLearning: (id: string) => options.memory?.latest(id),
     capabilities: actions.capabilities,
     validate,
     enqueue,

@@ -1,10 +1,6 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { Textarea } from '../components/ui/textarea';
-import type { EvolutionControls as Controls } from '../evolution-config';
-
-type Status = ReturnType<Controls['status']>;
+import { EvolutionForm, type EvolutionStatus as Status } from './evolution-form';
 
 async function json(response: Response) {
   const data = await response.json().catch(() => undefined);
@@ -69,7 +65,7 @@ export function EvolutionControls({ workflowId }: { workflowId: string }) {
       }
       setMessage(
         run
-          ? 'Workflow queued. The experiment starts after a successful run. Results appear in Evolution history.'
+          ? 'Workflow queued. After it succeeds, look in Evolution history for the learning check and any experiment.'
           : settings.enabled
             ? 'Evolution settings saved.'
             : 'Evolution disabled.',
@@ -79,20 +75,6 @@ export function EvolutionControls({ workflowId }: { workflowId: string }) {
     } finally {
       setBusy(false);
     }
-  }
-
-  function enable(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    void save(
-      {
-        enabled: true,
-        fixture: String(data.get('fixture')),
-        rubric: String(data.get('rubric')),
-        judgeModel: String(data.get('judgeModel')),
-      },
-      true,
-    );
   }
 
   return (
@@ -116,72 +98,7 @@ export function EvolutionControls({ workflowId }: { workflowId: string }) {
           </form>
         </div>
         {!status && busy && <p role="status">Loading settings…</p>}
-        {status && (
-          <form className="space-y-3" onSubmit={enable}>
-            <p className="text-muted">
-              {status.settings.enabled ? 'Enabled.' : 'Disabled.'} After a successful run, Loop can
-              evaluate and promote an improved version. Experiments use OpenCode credits.
-            </p>
-            {!status.supported && (
-              <p role="status">
-                Activate a text-only OpenCode workflow with no browser, scripts, skills, secrets, or
-                artifacts. Continuous schedules are unsupported.
-              </p>
-            )}
-            {status.supported && !status.available && (
-              <p role="status">Configure an OpenCode key and select a model in AI Settings.</p>
-            )}
-            <label className="block">
-              Sample input
-              <Textarea
-                name="fixture"
-                defaultValue={status.settings.fixture}
-                required
-                maxLength={3800}
-                rows={3}
-              />
-            </label>
-            <label className="block">
-              How to judge improvements
-              <Textarea
-                name="rubric"
-                defaultValue={status.settings.rubric}
-                required
-                maxLength={4000}
-                rows={4}
-              />
-            </label>
-            <label className="block">
-              Judge model (optional)
-              <Input
-                name="judgeModel"
-                defaultValue={status.settings.judgeModel}
-                placeholder={status.currentModel || 'Use the current OpenCode model'}
-                maxLength={120}
-              />
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                type="submit"
-                disabled={busy || !status.available || !status.supported}
-              >
-                {status.settings.enabled ? 'Save and run' : 'Enable and run'}
-              </Button>
-              {status.settings.enabled && (
-                <Button
-                  size="sm"
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void save({ ...status.settings, enabled: false }, false)}
-                >
-                  Disable evolution
-                </Button>
-              )}
-            </div>
-          </form>
-        )}
+        {status && <EvolutionForm status={status} busy={busy} save={save} />}
         {message && (
           <p className="mt-3" role="status">
             {message}

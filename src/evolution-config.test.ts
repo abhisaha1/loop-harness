@@ -8,6 +8,7 @@ import { openArtifacts } from './artifacts';
 import { configureEvolution } from './evolution-config';
 import { openCodeProvider } from './opencode-provider';
 import { registerRuntimeRoutes } from './routes/runtime';
+import { openMemory } from './memory';
 import { openRunHistory } from './run-history';
 import { createRuntime } from './runtime/runtime';
 import { openScheduler } from './scheduler';
@@ -18,6 +19,7 @@ test('starts real workflow evolution from saved controls and promotes after a su
   const path = join(dir, 'loop.sqlite');
   const versions = openVersions(path);
   const history = openRunHistory(path);
+  const memory = openMemory(path);
   const artifacts = openArtifacts(path, join(dir, 'artifacts'));
   const graph = workflow.parse({
     id: 'test',
@@ -42,6 +44,14 @@ test('starts real workflow evolution from saved controls and promotes after a su
         nodes: [{ ...graph.nodes[0], instructions: 'Improved' }],
         edges: graph.edges,
       });
+    } else if (input.startsWith('Check whether the completed run outputs')) {
+      expect(input).toContain('The summary omits the fix count.');
+      summary = JSON.stringify({
+        supported: true,
+        step: 'agent',
+        quote: 'Several fixes shipped.',
+        reason: 'The output lacks the exact count.',
+      });
     } else if (body.model === 'judge-model') {
       summary = JSON.stringify({
         score: input.includes('Improved output') ? 100 : 70,
@@ -61,8 +71,9 @@ test('starts real workflow evolution from saved controls and promotes after a su
   );
   const runtime = createRuntime(versions, history, openScheduler(path), artifacts, {
     evolution: controls,
+    memory,
     providers: {
-      opencode: { run: async () => ({ status: 'success', summary: 'Workflow complete' }) },
+      opencode: { run: async () => ({ status: 'success', summary: 'Several fixes shipped.' }) },
     },
   });
   const app = new Hono();
@@ -78,6 +89,10 @@ test('starts real workflow evolution from saved controls and promotes after a su
       rubric: 'Reward improved output',
       judgeModel: 'judge-model',
     };
+    expect(
+      (await app.request(route, { method: 'PUT', body: JSON.stringify(settings) })).status,
+    ).toBe(400);
+    const learningId = memory.add(graph.id, 'manual', 'The summary omits the fix count.');
     const saved = await app.request(route, { method: 'PUT', body: JSON.stringify(settings) });
     expect(saved.status).toBe(200);
     expect((await app.request(base + '/run', { method: 'POST' })).status).toBe(202);
@@ -85,7 +100,13 @@ test('starts real workflow evolution from saved controls and promotes after a su
       expect(versions.head(graph.id)).not.toBe(version);
       expect(controls.history.list(graph.id)[0]?.decision).toBe('promoted');
     });
-    expect(request).toHaveBeenCalledTimes(5);
+    const receipt = JSON.parse(String(controls.history.list(graph.id)[0].payload));
+    expect(receipt.evidence).toMatchObject({
+      learningId,
+      step: 'agent',
+      quote: 'Several fixes shipped.',
+    });
+    expect(request).toHaveBeenCalledTimes(6);
     const config = controls.forRun(graph);
     expect(config?.isCurrent()).toBe(true);
     controls.save(graph, { ...settings, enabled: false });
