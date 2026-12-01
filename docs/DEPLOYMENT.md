@@ -226,3 +226,21 @@ under **Credentials**. Test the saved connection and assign it to the desired ro
 The connection test requests the model catalog without generating a response. Existing
 `LOOP_AI_PROVIDER`, `LOOP_EXEC_PROVIDER`, and `LOOP_PLANNER` settings remain the deployment
 defaults until a connection is assigned to the corresponding role.
+
+### MCP tools
+
+Set `LOOP_MCP_ALLOWED_ORIGINS` in the Compose project’s `.env` to the exact origins Loop
+Harness may contact, separated by commas. An origin is the scheme, host, and optional
+port, for example `http://mcp-host:8080`. Use the address reachable from the harness
+container and recreate the harness after changing the allowlist.
+
+In **Settings → Integrations**, add the server’s Streamable HTTP endpoint, such as
+`http://mcp-host:8080/mcp`. Use **Test connection and discover tools**, choose the
+tools to make available, and save the connection. In an OpenCode Agent step, select
+the corresponding capability in **Executor permissions** and save the workflow.
+Disabling a connection revokes its tools for subsequent calls. Tool permissions
+that change during rediscovery need to be enabled again.
+
+Bearer tokens use Settings credential encryption described above. Run receipts show
+which integration and tool executed. A local stdio server needs a Streamable HTTP
+endpoint before it can be connected here.

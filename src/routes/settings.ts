@@ -2,6 +2,7 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import type { openInstanceSettings } from '../settings/instance';
 import { isPromptId } from '../settings/prompts';
+import { registerMcpSettings } from './settings-mcp';
 import { registerConnectionRoutes } from './settings-connections';
 
 const change = z
@@ -40,4 +41,5 @@ export function registerSettingsRoutes(
   });
   app.get('/api/settings/integrations', (c) => c.json(settings.status()));
   registerConnectionRoutes(app, settings);
+  registerMcpSettings(app, settings);
 }

@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/button';
 import { PromptSettings } from './prompts';
 import { ProviderSettings } from './providers';
 import { CredentialSettings } from './credentials';
+import { McpIntegrations } from './mcp-integrations';
 import { IntegrationStatus } from './integrations';
 
 const sections = ['Prompts', 'Providers', 'Credentials', 'Integrations'] as const;
@@ -39,7 +40,12 @@ export default function SettingsPage({ close }: { close: () => void }) {
           {section === 'Prompts' && <PromptSettings />}
           {section === 'Providers' && <ProviderSettings />}
           {section === 'Credentials' && <CredentialSettings />}
-          {section === 'Integrations' && <IntegrationStatus />}
+          {section === 'Integrations' && (
+            <div className="space-y-4">
+              <McpIntegrations />
+              <IntegrationStatus />
+            </div>
+          )}
         </section>
       </div>
     </main>
