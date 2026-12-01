@@ -23,6 +23,12 @@ Use this skill when an Agent step needs to inspect or interact with a live web p
 - Collect the URLs you need from the current page before navigating. Resolve relative links against the page URL and open the resulting HTTP or HTTPS URL with `{"argv":["open","https://example.com/page"]}`. Avoid opening placeholder links, button actions, and non-web URLs this way.
 - Element references belong to the current page and snapshot. After navigation or a page change, take a fresh snapshot. If the tool reports an unknown reference, find the element again in the new snapshot before using it. Keep URLs for later steps instead of handing off browser references.
 
+## Keep browser output small
+
+- Start link discovery with `{"argv":["snapshot","-i","-c"]}`. Expand the snapshot only when you need details that are absent.
+- Inspect one relevant section or element at a time. Avoid repeated full snapshots or reads of the entire page. Reuse the URL, title, and evidence already collected unless the page changed or a fresh reference is needed.
+- If a page repeatedly fails or produces noisy output, use another suitable source when the task allows. Preserve the verified results you already have.
+
 ## Recover from covered clicks
 
 - If the target is a public link and you only need to navigate, use the URL method above. A covered click on a link can be handled without interacting with a decorative overlay.
