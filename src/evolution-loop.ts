@@ -1,21 +1,16 @@
 import type { Workflow } from '../packages/shared/index';
 import { evaluateCandidate, type Evaluator } from './evolution';
+import type { EvolutionEvent } from './evolution-history';
 import type { openVersions } from './versions';
 
 type Versions = ReturnType<typeof openVersions>;
-type Experiment = Awaited<ReturnType<typeof evaluateCandidate>>;
 type Options = {
   versions: Versions;
   evaluate: Evaluator;
   propose: (graph: Workflow, version: string, fixture: string) => Promise<unknown>;
   validate: (graph: Workflow) => void;
-  record: (event: {
-    workflow: string;
-    version: string;
-    decision: string;
-    experiment?: Experiment;
-    promoted?: string;
-  }) => void;
+  record: (event: EvolutionEvent) => void;
+  evidence?: { learningId: string; runId: string; step: string; quote: string; reason: string };
   minimumImprovement: number;
   atomic?: boolean;
 };
@@ -35,13 +30,14 @@ export async function evolveAtBoundary(
   if (!current || current.status !== 'active' || versions.head(id) !== expected)
     throw new Error('Stale or inactive workflow');
   const raw = await propose(current, expected, fixture);
-  const experiment = await evaluateCandidate(current, expected, raw, fixture, async (graph, f) => {
+  const comparison = await evaluateCandidate(current, expected, raw, fixture, async (graph, f) => {
     // Initial scope: agent-only experiments. No connector actions or timers.
     if (graph.nodes.some((node) => node.type !== 'agent' || node.provider === 'codex'))
       throw new Error('Experiment requires isolated text-only agents');
     validate(graph);
     return evaluate(graph, f);
   });
+  const experiment = { ...comparison, evidence: options.evidence };
   const improvement =
     current.metric.direction === 'maximize'
       ? experiment.after.score - experiment.before.score

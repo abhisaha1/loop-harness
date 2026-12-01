@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { EvolutionDemo } from './evolution-demo';
+import { EvolutionControls } from './evolution-controls';
 
 type Event = {
   id: number;
@@ -16,6 +16,13 @@ function scores(payload: string) {
       before?: { score: number; passed: boolean };
       after?: { score: number; passed: boolean };
       reason?: string;
+      evidence?: {
+        learningId: string;
+        runId: string;
+        step?: string;
+        quote?: string;
+        reason?: string;
+      };
     } | null;
   } catch {
     return null;
@@ -61,12 +68,12 @@ export function EvolutionPanel({ workflowId, version }: { workflowId: string; ve
   }, [workflowId]);
   const latest = events.find((event) => event.promoted);
   return (
-    <section className="max-h-56 overflow-auto border-t border-border px-4 py-3 text-xs">
+    <section className="max-h-[min(14rem,30dvh)] shrink-0 overflow-auto border-t border-border px-4 py-3 text-xs">
       <details>
         <summary className="cursor-pointer font-medium text-foreground">
           Evolution · {events.length} recorded experiments
         </summary>
-        <EvolutionDemo />
+        <EvolutionControls workflowId={workflowId} />
         {error && <p role="alert">Evolution history unavailable.</p>}
         {!error && !events.length && <p>No experiments recorded yet.</p>}
         {latest?.version === version && latest.promoted !== version && (
@@ -89,6 +96,18 @@ export function EvolutionPanel({ workflowId, version }: { workflowId: string; ve
                   Baseline {result.before.score}/100 · Candidate {result.after.score}/100
                   {' · Checks: '}
                   {result.after.passed ? 'passed' : 'failed'}
+                </div>
+              )}
+              {result?.evidence && (
+                <div className="text-muted">
+                  Learning {result.evidence.learningId.slice(0, 8)} · Run{' '}
+                  {result.evidence.runId.slice(0, 8)}
+                  {result.evidence.step ? ' · ' + result.evidence.step : ''}
+                  {result.evidence.quote && (
+                    <blockquote className="mt-1 border-l border-border pl-2">
+                      {result.evidence.quote}
+                    </blockquote>
+                  )}
                 </div>
               )}
               {result?.reason && <div>{result.reason.replaceAll('_', ' ')}</div>}

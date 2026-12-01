@@ -3,6 +3,7 @@ import type { openVersions } from '../versions';
 import type { openEvolutionHistory } from '../evolution-history';
 import { evolveAtBoundary, rollbackRegression } from '../evolution-loop';
 import type { Evaluation } from '../evolution';
+import type { LearningEvidence, ValidateLearning } from '../evolution-learning';
 import { isTextOnlyExperiment } from '../evolution-evaluator';
 
 export type RuntimeEvolution = {
@@ -17,6 +18,8 @@ export type RuntimeEvolution = {
     signal: AbortSignal,
   ) => Promise<unknown>;
   history: ReturnType<typeof openEvolutionHistory>;
+  validateLearning: ValidateLearning;
+  isCurrent: () => boolean;
 };
 
 export async function evolveCompletedRun(
@@ -26,19 +29,21 @@ export async function evolveCompletedRun(
   version: string,
   validate: (graph: Workflow) => void,
   mayContinue: () => boolean,
+  evidence: LearningEvidence | undefined,
 ) {
   if (
     graph.id !== config.workflowId ||
     versions.head(graph.id) !== version ||
     graph.schedule.type === 'continuous' ||
     !isTextOnlyExperiment(graph) ||
-    !mayContinue()
+    !mayContinue() ||
+    !config.isCurrent()
   )
     return;
   const signal = AbortSignal.timeout(180_000);
   function checkBoundary() {
     signal.throwIfAborted();
-    if (!mayContinue() || versions.head(graph.id) !== version)
+    if (!mayContinue() || !config.isCurrent() || versions.head(graph.id) !== version)
       throw Error('Workflow changed during evaluation');
   }
   try {
@@ -47,6 +52,16 @@ export async function evolveCompletedRun(
       rows.length >= 20 ||
       rows.slice(0, 3).filter((row) => row.decision === 'rejected' || row.decision === 'error')
         .length === 3
+    )
+      return;
+    if (!evidence) return;
+    if (
+      rows.some((row) => {
+        const experiment = JSON.parse(String(row.payload)) as {
+          evidence?: { learningId?: string };
+        } | null;
+        return experiment?.evidence?.learningId === evidence.learning.id;
+      })
     )
       return;
     const previousExperiments = rows
@@ -82,7 +97,46 @@ export async function evolveCompletedRun(
       ))
     )
       return;
-    await evolveAtBoundary(options, graph.id, config.fixture, version);
+    checkBoundary();
+    const learning = await config.validateLearning(graph, evidence, signal);
+    checkBoundary();
+    const origin = { learningId: evidence.learning.id, runId: evidence.runId };
+    if (!learning.supported) {
+      config.history.record({
+        workflow: graph.id,
+        version,
+        decision: 'learning_unverified',
+        experiment: { evidence: origin, reason: learning.reason },
+      });
+      return;
+    }
+    const proof = {
+      ...origin,
+      step: learning.step,
+      quote: learning.quote,
+      reason: learning.reason,
+    };
+    await evolveAtBoundary(
+      {
+        ...options,
+        evidence: proof,
+        propose: (g, v, fixture) =>
+          config.propose(
+            g,
+            v,
+            JSON.stringify({
+              validatedLearning: evidence.learning,
+              proof,
+              fixture,
+              previousExperiments,
+            }),
+            signal,
+          ),
+      },
+      graph.id,
+      config.fixture,
+      version,
+    );
   } catch {
     config.history.record({ workflow: graph.id, version, decision: 'error' });
   }
