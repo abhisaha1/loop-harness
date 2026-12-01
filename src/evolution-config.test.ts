@@ -47,16 +47,24 @@ test('starts real workflow evolution from saved controls and promotes after a su
     } else if (input.startsWith('Check whether either the completed run')) {
       expect(input).toContain('The summary omits the fix count.');
       const evidence = JSON.parse(input.slice(input.indexOf('\n') + 1));
-      expect(evidence.outputs).toEqual([{ step: 'agent', output: 'Several fixes shipped.' }]);
+      expect(evidence.outputs).toEqual([
+        { id: 'run-1', source: 'run', step: 'agent', output: 'Several fixes shipped.' },
+      ]);
       expect(evidence.replay).toEqual({
         input: 'Atlas shipped 12 fixes.',
-        outputs: [{ step: 'agent', output: 'Atlas shipped several fixes.' }],
+        outputs: [
+          {
+            id: 'replay-1',
+            source: 'fixture_replay',
+            step: 'agent',
+            output: 'Atlas shipped several fixes.',
+          },
+        ],
       });
 
       summary = JSON.stringify({
         supported: true,
-        source: 'fixture_replay',
-        step: 'agent',
+        evidenceId: 'replay-1',
         quote: 'Atlas shipped several fixes.',
         reason: 'The output lacks the exact count.',
       });
