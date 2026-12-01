@@ -33,6 +33,11 @@ export function decideReview(options: {
     controls.history.record({ ...event, decision: 'review_dismissed' });
     return { review: controls.history.latestReview(id, version), applied: null };
   }
+  if (!review.recommendation.evidenceContext)
+    throw new ReviewRequestError(
+      'Analyze the run again before applying a suggestion from the older evidence view.',
+      409,
+    );
   if (!canApply(id))
     throw new ReviewRequestError(
       'Wait for queued or active runs to finish before applying a change.',

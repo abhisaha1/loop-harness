@@ -1,9 +1,43 @@
+import { agentPromptLimit } from './agent-prompt';
 import type { openArtifacts } from './artifacts';
 import type { openMemory } from './memory';
 import { redactInput } from './redact-input';
 import type { RunEvent } from './run-history';
 
-export type ReviewEvidence = { id: string; step: string; kind: string; text: string };
+export type EvidenceContext = { clippedForReview: boolean; captureLimitReached: boolean };
+export type ReviewEvidence = {
+  id: string;
+  step: string;
+  kind: string;
+  text: string;
+  context: EvidenceContext;
+};
+
+export function reviewExcerpts(sources: ReviewEvidence[]) {
+  return sources.flatMap(({ id, text, ...source }) => {
+    const excerpts = [];
+    let remaining = text;
+    while (remaining) {
+      let end = Math.min(remaining.length, 550);
+      if (end < remaining.length) {
+        const boundary = Math.max(
+          remaining.lastIndexOf('\n', end),
+          remaining.lastIndexOf('. ', end),
+        );
+        if (boundary >= 250) end = boundary + 1;
+        else {
+          const space = remaining.lastIndexOf(' ', end);
+          if (space >= 250) end = space;
+        }
+      }
+      const excerpt = remaining.slice(0, end).trim();
+      remaining = remaining.slice(end).trimStart();
+      if (excerpt)
+        excerpts.push({ ...source, id: id + '.' + (excerpts.length + 1), text: excerpt });
+    }
+    return excerpts;
+  });
+}
 
 export function recordedReviewEvidence(
   workflowId: string,
@@ -14,15 +48,37 @@ export function recordedReviewEvidence(
 ) {
   const sources: ReviewEvidence[] = [];
   const learnings: { source: string; text: string }[] = [];
-  function source(step: string, kind: string, value: string, limit: number) {
-    const text = redactInput(value).trim().slice(0, limit);
-    if (text) sources.push({ id: 'output-' + (sources.length + 1), step, kind, text });
+  function source(
+    step: string,
+    kind: string,
+    value: string,
+    limit: number,
+    captureLimitReached = false,
+  ) {
+    const captured = redactInput(value).trim();
+    if (captured)
+      sources.push({
+        id: 'output-' + (sources.length + 1),
+        step,
+        kind,
+        text: captured.slice(0, limit),
+        context: { clippedForReview: captured.length > limit, captureLimitReached },
+      });
   }
   for (const event of events.filter((item) => item.input).slice(-8)) {
-    source(event.nodeId, 'provider input', event.input!, 2200);
+    source(
+      event.nodeId,
+      'provider input',
+      event.input!,
+      2200,
+      event.input!.length >= agentPromptLimit,
+    );
   }
   const outputs = events.filter((event) => ['ready', 'succeeded'].includes(event.state));
-  for (const event of outputs.slice(-8)) source(event.nodeId, 'step output', event.summary, 1200);
+  const recentOutputs = outputs.slice(-8);
+  const perOutput = Math.min(4000, Math.floor(12000 / Math.max(1, recentOutputs.length)));
+  for (const event of recentOutputs)
+    source(event.nodeId, 'step output', event.summary, perOutput, event.summary.length >= 4000);
 
   const references = outputs.flatMap((event) =>
     event.artifacts.map((id) => ({ id, step: event.nodeId })),

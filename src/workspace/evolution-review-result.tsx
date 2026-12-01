@@ -13,6 +13,7 @@ export function ReviewResult({
   decide: (accept: boolean) => void;
 }) {
   const suggestion = review.recommendation;
+  const oldEvidence = Boolean(suggestion && !suggestion.evidenceContext);
   return (
     <article className="mt-4 space-y-3 border-t border-border pt-3" aria-live="polite">
       <p className="font-medium">
@@ -28,9 +29,20 @@ export function ReviewResult({
         </p>
       ) : suggestion && review.version === currentVersion ? (
         <div className="space-y-2 border-t border-border pt-3">
-          <p>Apply this suggestion and activate a new version of this workflow?</p>
+          {oldEvidence ? (
+            <p>
+              This review used the older evidence view. Analyze the run again before applying it.
+            </p>
+          ) : (
+            <p>Apply this suggestion and activate a new version of this workflow?</p>
+          )}
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" type="button" disabled={busy} onClick={() => decide(true)}>
+            <Button
+              size="sm"
+              type="button"
+              disabled={busy || oldEvidence}
+              onClick={() => decide(true)}
+            >
               Yes, apply
             </Button>
             <Button
@@ -72,6 +84,14 @@ function Suggestion({
         <blockquote className="whitespace-pre-wrap border-l border-border pl-2">
           {suggestion.quote}
         </blockquote>
+        {suggestion.evidenceContext?.clippedForReview && (
+          <p className="text-muted">The reviewer saw excerpts of this record.</p>
+        )}
+        {suggestion.evidenceContext?.captureLimitReached && (
+          <p className="text-muted">
+            This record reached its capture limit. Later output may be missing.
+          </p>
+        )}
       </div>
       <p className="font-medium">{title}</p>
       <div className="grid gap-3 sm:grid-cols-2">
