@@ -11,8 +11,10 @@ import type { createGoogleCollector } from '../connectors/google';
 import type { Newsroom } from '../connectors/newsroom';
 import { createActions } from './actions';
 import { executeClaim } from './run';
+import { recordCancelledRuns, recordInterruptedRuns } from './receipts';
 import { workflowValidator } from './validate';
 import { learningEvidence } from '../evolution-learning';
+import { recordedRunReviewer } from './evolution-review';
 import { evolveCompletedRun } from './evolution';
 import type { EvolutionControls } from '../evolution-config';
 import type { CapabilityRegistry } from '../executor/registry';
@@ -35,22 +37,7 @@ export function createRuntime(
   } = {},
 ) {
   const actions = createActions(artifacts, options.collect, options.newsroom);
-  for (const id of queue.runtime.interrupt()) {
-    const receipt = history.get(id);
-    if (receipt?.state === 'running' || receipt?.state === 'waiting') {
-      history.record(
-        id,
-        {
-          nodeId: receipt.currentNode ?? 'recovery',
-          state: 'interrupted',
-          occurredAt: Date.now(),
-          artifacts: [],
-          summary: 'Run interrupted. Review external receipts before starting a new run.',
-        },
-        'blocked',
-      );
-    }
-  }
+  recordInterruptedRuns(queue, history);
   let active: Promise<void> | undefined;
   let closed = false;
 
@@ -136,11 +123,31 @@ export function createRuntime(
     tick();
     return run;
   }
+  const review = recordedRunReviewer({
+    versions,
+    history,
+    artifacts,
+    memory: options.memory,
+    evolution: options.evolution,
+    provider: options.providers?.opencode,
+    busy: () => Boolean(active) || closed,
+    reserve(work) {
+      active = work
+        .then(
+          () => undefined,
+          () => undefined,
+        )
+        .finally(() => {
+          active = undefined;
+        });
+    },
+  });
   const timer = setInterval(tick, 1000);
   timer.unref();
   return {
     evolutionHistory: (id: string) => options.evolution?.history.list(id) ?? [],
     evolutionControls: options.evolution,
+    review,
     latestLearning: (id: string) => options.memory?.latest(id),
     capabilities: actions.capabilities,
     validate,
@@ -152,23 +159,7 @@ export function createRuntime(
     pause(id: string, paused: boolean) {
       queue.pause(id, paused);
     },
-    cancelPending(id: string) {
-      for (const runId of queue.cancelRuntimePending(id)) {
-        const receipt = history.get(runId);
-        if (receipt?.state !== 'waiting') continue;
-        history.record(
-          runId,
-          {
-            nodeId: receipt.currentNode ?? 'workflow',
-            state: 'cancelled',
-            summary: 'Waiting run cancelled because a new draft version was saved.',
-            occurredAt: Date.now(),
-            artifacts: [],
-          },
-          'cancelled',
-        );
-      }
-    },
+    cancelPending: (id: string) => recordCancelledRuns(queue, history, id),
     async close() {
       if (closed) return;
       closed = true;

@@ -139,7 +139,15 @@ export function openRunHistory(path: string) {
       .all(workflowId, Math.max(1, Math.min(100, limit)))
       .map(decode);
   }
-  return { start, record, events, get, list, close: () => db.close() };
+  function latestSuccess(workflowId: string, version: string) {
+    const row = db
+      .prepare(
+        "SELECT * FROM observed_runs WHERE workflow_id=? AND version=? AND state='succeeded' ORDER BY started_at DESC LIMIT 1",
+      )
+      .get(workflowId, version);
+    return row ? decode(row) : undefined;
+  }
+  return { start, record, events, get, list, latestSuccess, close: () => db.close() };
 }
 function decode(row: Record<string, unknown>): RunRecord {
   return {
