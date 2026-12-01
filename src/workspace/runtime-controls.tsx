@@ -7,15 +7,17 @@ type Schedule = { paused: boolean; nextAt: number | null };
 export function RuntimeControls({
   workflow,
   activated,
-  refresh,
+  started,
+  pendingRun,
 }: {
   workflow: SavedWorkflow;
   activated: (item: SavedWorkflow) => void;
-  refresh: () => void;
+  started: (id: string) => void;
+  pendingRun: boolean;
 }) {
   const [schedule, setSchedule] = useState<Schedule>();
   const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string>();
   const active = workflow.graph.status === 'active';
   const endpoint = '/api/workflows/' + encodeURIComponent(workflow.graph.id);
   useEffect(() => {
@@ -40,7 +42,7 @@ export function RuntimeControls({
   }, [endpoint, active]);
 
   async function send(path: string, body?: object) {
-    setBusy(true);
+    setBusy(path);
     setMessage('');
     try {
       const response = await fetch(endpoint + '/' + path, {
@@ -53,13 +55,13 @@ export function RuntimeControls({
       if (path === 'activate') activated(data);
       if (path === 'schedule') setSchedule(data);
       if (path === 'run') {
-        refresh();
-        setMessage('Run queued.');
+        if (typeof data?.id !== 'string') throw Error('Run ID unavailable');
+        started(data.id);
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Request failed');
     } finally {
-      setBusy(false);
+      setBusy(undefined);
     }
   }
   return (
@@ -68,15 +70,15 @@ export function RuntimeControls({
         <>
           <Button
             size="sm"
-            disabled={busy || !schedule || schedule.paused}
+            disabled={Boolean(busy) || !schedule || schedule.paused || pendingRun}
             onClick={() => void send('run')}
           >
-            Run now
+            {busy === 'run' ? 'Starting…' : 'Run now'}
           </Button>
           <Button
             size="sm"
             variant="outline"
-            disabled={busy || !schedule}
+            disabled={Boolean(busy) || !schedule}
             onClick={() => void send('schedule', { paused: !schedule?.paused })}
           >
             {schedule?.paused ? 'Resume' : 'Pause'}
@@ -92,7 +94,7 @@ export function RuntimeControls({
       ) : (
         <Button
           size="sm"
-          disabled={busy}
+          disabled={Boolean(busy)}
           onClick={() => void send('activate', { version: workflow.version })}
         >
           Activate saved version

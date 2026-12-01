@@ -30,7 +30,7 @@ export function useWorkflowNavigation(props: Props) {
       if (item) load.current(item, false);
     }
     window.addEventListener('popstate', selectFromUrl);
-    fetch('/api/workflows')
+    fetch('/api/workflows?trash=include')
       .then(async (response) => {
         if (!response.ok) throw Error('API unavailable');
         const items: SavedWorkflow[] = await response.json();

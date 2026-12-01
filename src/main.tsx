@@ -3,7 +3,7 @@ import { useWorkspace } from './workspace/use-workspace';
 import { Sidebar } from './workspace/sidebar';
 import { WorkspaceHeader } from './workspace/header';
 import { WorkflowCanvas } from './workspace/canvas';
-import { JobInspector } from './workspace/inspector';
+import { StepEditor } from './workspace/inspector';
 import { ActivityPanel } from './workspace/activity';
 import { CreateDialog } from './workspace/create-dialog';
 import { SkillsDialog } from './workspace/skills-dialog';
@@ -14,16 +14,16 @@ import './workspace.css';
 function App() {
   const state = useWorkspace();
   return (
-    <div className="flex h-dvh min-h-[560px] overflow-hidden bg-background text-foreground">
+    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
       <Sidebar {...state} />
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <WorkspaceHeader {...state} />
         <div className="flex min-h-0 min-w-0 flex-1">
           <WorkflowCanvas {...state} />
-          <JobInspector {...state} />
+          <ActivityPanel {...state} />
         </div>
-        <ActivityPanel {...state} />
       </main>
+      <StepEditor {...state} />
       <CreateDialog {...state} />
       <SkillsDialog
         open={state.skillsOpen}

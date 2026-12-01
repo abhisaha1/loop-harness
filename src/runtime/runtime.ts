@@ -49,7 +49,8 @@ export function createRuntime(
       for (const { version, graph } of versions.list()) {
         if (graph.status !== 'active') continue;
         queue.runtime.register(graph, version, now);
-        queue.runtime.enqueue(graph, now, false);
+        const id = queue.runtime.enqueue(graph, now, false);
+        if (id) history.queue(graph.id, version, id, now);
       }
       const claim = queue.claim(now);
       if (!claim) return;
@@ -118,9 +119,11 @@ export function createRuntime(
   function enqueue(id: string) {
     const version = versions.head(id);
     const graph = version && versions.get(id, version);
-    if (!version || !graph || graph.status !== 'active') return;
+    if (!version || !graph || graph.status !== 'active' || versions.isArchived(id)) return;
     queue.runtime.register(graph, version, Date.now());
-    const run = queue.runtime.enqueue(graph, Date.now(), true);
+    const now = Date.now();
+    const run = queue.runtime.enqueue(graph, now, true);
+    if (run) history.queue(id, version, run, now);
     tick();
     return run;
   }
@@ -153,6 +156,7 @@ export function createRuntime(
     review,
     reviewResources,
     canApplyReview: (id: string) => !closed && !active && !queue.runtime.hasPending(id),
+    hasInProgress: (id: string) => queue.runtime.hasPending(id, false),
     latestLearning: (id: string) => options.memory?.latest(id),
     capabilities: actions.capabilities,
     validate,
@@ -164,7 +168,7 @@ export function createRuntime(
     pause(id: string, paused: boolean) {
       queue.pause(id, paused);
     },
-    cancelPending: (id: string) => recordCancelledRuns(queue, history, id),
+    cancelPending: (id: string, reason?: string) => recordCancelledRuns(queue, history, id, reason),
     async close() {
       if (closed) return;
       closed = true;

@@ -22,14 +22,28 @@ export function openVersions(path: string) {
     const row = db.prepare('SELECT version FROM graph_heads WHERE workflow=?').get(w);
     return row ? String(row.version) : undefined;
   }
-  function list() {
+  db.exec('CREATE TABLE IF NOT EXISTS workflow_trash(workflow TEXT PRIMARY KEY)');
+  const isArchived = (id: string) =>
+    Boolean(db.prepare('SELECT 1 FROM workflow_trash WHERE workflow=?').get(id));
+  function list(includeArchived = false) {
     return db
-      .prepare('SELECT workflow,version FROM graph_heads ORDER BY workflow')
-      .all()
+      .prepare(
+        `SELECT h.workflow,h.version,t.workflow AS archived FROM graph_heads h
+        LEFT JOIN workflow_trash t ON t.workflow=h.workflow
+        WHERE ? OR t.workflow IS NULL ORDER BY h.workflow`,
+      )
+      .all(Number(includeArchived))
       .map((row) => ({
         version: String(row.version),
         graph: get(String(row.workflow), String(row.version))!,
+        ...(row.archived && { archived: true as const }),
       }));
+  }
+  function setArchived(id: string, version: string, archived: boolean) {
+    const operation = archived
+      ? 'INSERT OR IGNORE INTO workflow_trash SELECT workflow FROM graph_heads WHERE workflow=? AND version=?'
+      : 'DELETE FROM workflow_trash WHERE workflow IN (SELECT workflow FROM graph_heads WHERE workflow=? AND version=?)';
+    return db.prepare(operation).run(id, version).changes === 1;
   }
   function writeVersion(
     graph: Workflow,
@@ -42,6 +56,7 @@ export function openVersions(path: string) {
     const g = workflow.parse(graph);
     db.exec('BEGIN IMMEDIATE');
     try {
+      if (isArchived(g.id)) throw new Error('Restore the workflow from Trash before editing.');
       if (head(g.id) !== expected) throw new Error('Stale version');
       const previous = expected ? get(g.id, expected) : undefined;
       if (
@@ -95,6 +110,8 @@ export function openVersions(path: string) {
     get,
     head,
     list,
+    isArchived,
+    setArchived,
     activate,
     saveDraft,
     rollback,

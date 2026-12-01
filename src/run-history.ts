@@ -2,7 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { agentPromptLimit } from './agent-prompt';
 
-export type RunState = 'running' | 'waiting' | 'succeeded' | 'failed' | 'blocked' | 'cancelled';
+export type RunState =
+  | 'queued'
+  | 'running'
+  | 'waiting'
+  | 'succeeded'
+  | 'failed'
+  | 'blocked'
+  | 'cancelled';
 export type RunEvent = {
   runId: string;
   nodeId: string;
@@ -67,6 +74,17 @@ export function openRunHistory(path: string) {
     );
     return id;
   }
+  function queue(workflowId: string, version: string, id: string, now: number) {
+    db.prepare(
+      `INSERT OR IGNORE INTO observed_runs VALUES(?,?,?,?,?,?,NULL,'queued',NULL,NULL,NULL)`,
+    ).run(id, workflowId, version, 'native', now, now);
+  }
+  function beginQueued(id: string, nodeId: string, now: number, nextRunAt: number | null) {
+    db.prepare(
+      `UPDATE observed_runs SET state='running',updated_at=?,current_node=?,next_run_at=?
+      WHERE id=? AND state='queued'`,
+    ).run(now, nodeId, nextRunAt, id);
+  }
   function record(
     runId: string,
     event: Omit<RunEvent, 'runId'>,
@@ -82,7 +100,7 @@ export function openRunHistory(path: string) {
     db.exec('BEGIN IMMEDIATE');
     try {
       const row = db.prepare('SELECT state FROM observed_runs WHERE id=?').get(runId);
-      if (!row || !['running', 'waiting'].includes(String(row.state)))
+      if (!row || !['queued', 'running', 'waiting'].includes(String(row.state)))
         throw Error('Run is not writable');
       db.prepare(
         'INSERT INTO observed_events(run_id,node_id,state,summary,occurred_at,artifacts,input) VALUES(?,?,?,?,?,?,?)',
@@ -147,7 +165,17 @@ export function openRunHistory(path: string) {
       .get(workflowId, version);
     return row ? decode(row) : undefined;
   }
-  return { start, record, events, get, list, latestSuccess, close: () => db.close() };
+  return {
+    start,
+    queue,
+    beginQueued,
+    record,
+    events,
+    get,
+    list,
+    latestSuccess,
+    close: () => db.close(),
+  };
 }
 function decode(row: Record<string, unknown>): RunRecord {
   return {

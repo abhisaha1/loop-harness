@@ -1,12 +1,14 @@
 import { RuntimeControls } from './runtime-controls';
 import { ScheduleFields } from './schedule-fields';
 import { Button } from '../components/ui/button';
+import { inProgress, RunStatus } from './run-status';
 import type { WorkspaceState } from './use-workspace';
 
-import { Workflow, PanelLeft, ChevronRight, Play } from 'lucide-react';
+import { Workflow, PanelLeft, ChevronRight, Play, PanelRight } from 'lucide-react';
 export function WorkspaceHeader({
   setNav,
   name,
+  message,
   goal,
   busy,
   nodes,
@@ -19,8 +21,16 @@ export function WorkspaceHeader({
   selectedWorkflow,
   setSaved,
   load,
-  refresh,
+  currentRun,
+  runs,
+  trackRun,
+  activityOpen,
+  setActivityOpen,
+  setTab,
 }: WorkspaceState) {
+  const archived = selectedWorkflow?.archived;
+  const latestRun = runs[0] ?? currentRun;
+  const pendingRun = runs.some((run) => inProgress(run.state));
   return (
     <>
       <div className="flex h-12 items-center gap-2 border-b border-border px-4 text-xs text-muted">
@@ -41,77 +51,112 @@ export function WorkspaceHeader({
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-semibold tracking-tight">{name}</h1>
             <span className="rounded border border-border px-1.5 py-0.5 text-[10px] text-muted">
-              {selectedWorkflow?.graph.status ?? 'Draft'}
+              {archived ? 'In Trash' : (selectedWorkflow?.graph.status ?? 'Draft')}
             </span>
           </div>
           <p className="mt-1 text-xs text-muted">{goal}</p>
+          {latestRun && (
+            <div role="status" className="mt-2 text-sm">
+              <RunStatus state={latestRun.state} step={latestRun.currentNode} />
+            </div>
+          )}
         </div>
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-2">
           <Button
-            disabled={busy || !nodes.length}
+            size="sm"
             variant="outline"
-            size="sm"
-            onClick={() => save(false)}
+            aria-expanded={activityOpen}
+            aria-controls="activity-panel"
+            onClick={() => setActivityOpen(!activityOpen)}
           >
-            {selectedWorkflow ? 'Save changes' : 'Save workflow'}
+            <PanelRight size={14} /> Activity
           </Button>
-          <Button
-            disabled={
-              busy ||
-              !nodes.length ||
-              nodes.some(
-                (node) =>
-                  node.data.spec &&
-                  (node.data.spec.type !== 'agent' || node.data.spec.provider !== 'mock'),
-              )
-            }
-            size="sm"
-            onClick={() => save(true)}
-          >
-            <Play size={13} /> Preview
-          </Button>
-          {selectedWorkflow && (
-            <RuntimeControls
-              key={selectedWorkflow.graph.id}
-              workflow={selectedWorkflow}
-              refresh={() => void refresh().catch(() => undefined)}
-              activated={(item) => {
-                setSaved((items) =>
-                  items.map((existing) => (existing.graph.id === item.graph.id ? item : existing)),
-                );
-                load(item);
-              }}
-            />
+          {!archived && (
+            <>
+              <Button
+                disabled={busy || !nodes.length}
+                variant="outline"
+                size="sm"
+                onClick={() => save(false)}
+              >
+                {selectedWorkflow ? 'Save changes' : 'Save workflow'}
+              </Button>
+              <Button
+                disabled={
+                  busy ||
+                  !nodes.length ||
+                  nodes.some(
+                    (node) =>
+                      node.data.spec &&
+                      (node.data.spec.type !== 'agent' || node.data.spec.provider !== 'mock'),
+                  )
+                }
+                size="sm"
+                onClick={() => save(true)}
+              >
+                <Play size={13} /> Preview
+              </Button>
+              {selectedWorkflow && (
+                <RuntimeControls
+                  key={selectedWorkflow.graph.id}
+                  workflow={selectedWorkflow}
+                  pendingRun={pendingRun}
+                  started={(id) => {
+                    if (trackRun(selectedWorkflow.graph.id, selectedWorkflow.version, id)) {
+                      setTab('Logs');
+                      setActivityOpen(true);
+                    }
+                  }}
+                  activated={(item) => {
+                    setSaved((items) =>
+                      items.map((existing) =>
+                        existing.graph.id === item.graph.id ? item : existing,
+                      ),
+                    );
+                    load(item);
+                  }}
+                />
+              )}
+            </>
           )}
         </div>
       </header>
+      {message && (
+        <p role="status" className="px-5 pb-2 text-sm text-muted">
+          {message}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-border px-5 py-2 text-xs text-muted">
         <span>Version {version ? version.slice(0, 8) : '—'}</span>
         {selectedWorkflow && (
           <span className="select-all">Workflow ID {selectedWorkflow.graph.id}</span>
         )}
-        <label>
-          Metric{' '}
-          <input
-            className="rounded bg-sidebar p-1"
-            value={metric.name}
-            onChange={(event) => setMetric({ ...metric, name: event.target.value })}
-          />
-        </label>
-        <label>
-          Direction{' '}
-          <select
-            className="rounded bg-sidebar p-1"
-            value={metric.direction}
-            onChange={(event) =>
-              setMetric({ ...metric, direction: event.target.value as typeof metric.direction })
-            }
-          >
-            <option value="maximize">Maximize</option>
-            <option value="minimize">Minimize</option>
-          </select>
-        </label>
-        <ScheduleFields schedule={schedule} change={setSchedule} />
+        {!archived && (
+          <>
+            <label>
+              Metric{' '}
+              <input
+                className="rounded bg-sidebar p-1"
+                value={metric.name}
+                onChange={(event) => setMetric({ ...metric, name: event.target.value })}
+              />
+            </label>
+            <label>
+              Direction{' '}
+              <select
+                className="rounded bg-sidebar p-1"
+                value={metric.direction}
+                onChange={(event) =>
+                  setMetric({ ...metric, direction: event.target.value as typeof metric.direction })
+                }
+              >
+                <option value="maximize">Maximize</option>
+                <option value="minimize">Minimize</option>
+              </select>
+            </label>
+            <ScheduleFields schedule={schedule} change={setSchedule} />
+          </>
+        )}
       </div>
     </>
   );

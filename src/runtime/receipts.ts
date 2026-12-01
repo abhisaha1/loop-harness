@@ -7,7 +7,7 @@ type History = ReturnType<typeof openRunHistory>;
 export function recordInterruptedRuns(queue: Queue, history: History) {
   for (const id of queue.runtime.interrupt()) {
     const receipt = history.get(id);
-    if (receipt?.state === 'running' || receipt?.state === 'waiting') {
+    if (receipt && ['queued', 'running', 'waiting'].includes(receipt.state)) {
       history.record(
         id,
         {
@@ -23,16 +23,28 @@ export function recordInterruptedRuns(queue: Queue, history: History) {
   }
 }
 
-export function recordCancelledRuns(queue: Queue, history: History, id: string) {
+export function recordCancelledRuns(
+  queue: Queue,
+  history: History,
+  id: string,
+  reason = 'A new draft version was saved.',
+) {
   for (const runId of queue.cancelRuntimePending(id)) {
-    const receipt = history.get(runId);
-    if (receipt?.state !== 'waiting') continue;
+    let receipt = history.get(runId);
+    if (!receipt) {
+      const queued = queue.get(runId);
+      const details = queue.runtime.get(runId);
+      if (!queued || !details) continue;
+      history.queue(id, details.version, runId, Number(queued.due_at));
+      receipt = history.get(runId);
+    }
+    if (!receipt || !['queued', 'waiting'].includes(receipt.state)) continue;
     history.record(
       runId,
       {
         nodeId: receipt.currentNode ?? 'workflow',
         state: 'cancelled',
-        summary: 'Waiting run cancelled because a new draft version was saved.',
+        summary: 'Run cancelled. ' + reason,
         occurredAt: Date.now(),
         artifacts: [],
       },

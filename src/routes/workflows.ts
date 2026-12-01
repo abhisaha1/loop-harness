@@ -8,7 +8,7 @@ export function registerWorkflowRoutes(
   store: ReturnType<typeof openVersions>,
   runtime?: ReturnType<typeof createRuntime>,
 ) {
-  app.get('/api/workflows', (c) => c.json(store.list()));
+  app.get('/api/workflows', (c) => c.json(store.list(c.req.query('trash') === 'include')));
   app.post('/api/workflows', async (c) => {
     const parsed = workflow.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success || parsed.data.status !== 'draft')
@@ -22,6 +22,30 @@ export function registerWorkflowRoutes(
     } catch {
       return c.json({ error: 'Unable to save draft' }, 409);
     }
+  });
+  const trash = '/api/workflows/:id/trash';
+  app.post(trash, async (c) => {
+    const id = c.req.param('id');
+    const input = await c.req.json().catch(() => null);
+    const version = store.head(id);
+    const graph = version && store.get(id, version);
+    if (!version || !graph) return c.json({ error: 'Workflow not found.' }, 404);
+    if (input?.version !== version || typeof input?.archived !== 'boolean')
+      return c.json({ error: 'Reload the workflow before changing its Trash status.' }, 409);
+    const archived = input.archived;
+    if (archived !== store.isArchived(id)) {
+      if (archived && runtime?.hasInProgress(id))
+        return c.json(
+          { error: 'Wait for the running or waiting run to finish before deleting.' },
+          409,
+        );
+      if (graph.status === 'active') runtime?.apply(graph, version);
+      runtime?.pause(id, true);
+      runtime?.cancelPending(id, 'The workflow was moved to Trash.');
+      if (!store.setArchived(id, version, archived))
+        return c.json({ error: 'Workflow changed. Reload and try again.' }, 409);
+    }
+    return c.json({ graph, version, ...(archived && { archived: true }) });
   });
   app.post('/api/workflows/:id/versions', async (c) => {
     const id = c.req.param('id');
@@ -54,7 +78,11 @@ export function registerWorkflowRoutes(
     const id = c.req.param('id'),
       version = store.head(id);
     return version
-      ? c.json({ version, graph: store.get(id, version) })
+      ? c.json({
+          version,
+          graph: store.get(id, version),
+          ...(store.isArchived(id) && { archived: true }),
+        })
       : c.json({ error: 'Not found' }, 404);
   });
 }

@@ -39,7 +39,7 @@ export function registerRuntimeRoutes(
     const id = c.req.param('id');
     const current = store.head(id);
     const input = await c.req.json().catch(() => null);
-    if (!current || input?.version !== current)
+    if (!current || store.isArchived(id) || input?.version !== current)
       return c.json({ error: 'Workflow version changed' }, 409);
     const draft = store.get(id, current);
     if (!draft || draft.status !== 'draft') return c.json({ error: 'Select a saved draft' }, 409);
@@ -67,7 +67,7 @@ export function registerRuntimeRoutes(
   app.post('/api/workflows/:id/schedule', async (c) => {
     const id = c.req.param('id');
     const input = await c.req.json().catch(() => null);
-    if (typeof input?.paused !== 'boolean' || !runtime.state(id))
+    if (typeof input?.paused !== 'boolean' || store.isArchived(id) || !runtime.state(id))
       return c.json({ error: 'Expected an active workflow and paused boolean' }, 400);
     runtime.pause(id, input.paused);
     return c.json(runtime.state(id));

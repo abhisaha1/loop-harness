@@ -24,8 +24,10 @@ export function useWorkspace() {
     direction: 'maximize',
   });
   const [goal, setGoal] = useState('Discover important AI developments worth reading.');
-  const [tab, setTab] = useState('Logs'),
-    [inspectorTab, setInspectorTab] = useState('Configuration');
+  const [tab, setTab] = useState('Logs');
+  const [activityOpen, setActivityOpen] = useState(
+    () => window.matchMedia('(min-width: 1024px)').matches,
+  );
   const [creating, setCreating] = useState(false),
     [skillsOpen, setSkillsOpen] = useState(false),
     [providerSettingsOpen, setProviderSettingsOpen] = useState(false),
@@ -66,6 +68,7 @@ export function useWorkspace() {
     setSchedule(g.schedule);
     setEvents([]);
     setNav(false);
+    setInspect(false);
     setMessage('');
     if (navigate) navigateTo(item.version ? g.id : undefined);
   }
@@ -109,6 +112,7 @@ export function useWorkspace() {
   });
   const active = nodes.find((n) => n.id === selected);
   function empty(navigate = true) {
+    setInspect(false);
     history.selectWorkflow('');
     setSelectedWorkflow(undefined);
     setEvents([]);
@@ -137,6 +141,7 @@ export function useWorkspace() {
     setNodes,
     onNodesChange,
     edges,
+    setEdges,
     onEdgesChange,
     selected,
     setSelected,
@@ -147,8 +152,8 @@ export function useWorkspace() {
     setMetric,
     tab,
     setTab,
-    inspectorTab,
-    setInspectorTab,
+    activityOpen,
+    setActivityOpen,
     creating,
     setCreating,
     skillsOpen,
@@ -171,6 +176,7 @@ export function useWorkspace() {
     selectedWorkflow,
     ...resources,
     setSaved,
+    setMessage,
     busy,
     message,
     events,

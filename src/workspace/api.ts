@@ -1,6 +1,6 @@
 import type { Workflow } from '../../packages/shared/index';
 
-export type SavedWorkflow = { version: string; graph: Workflow };
+export type SavedWorkflow = { version: string; graph: Workflow; archived?: boolean };
 export type SkillSummary = {
   id: string;
   name: string;
@@ -97,4 +97,18 @@ export async function generateWorkflow(goal: string): Promise<Workflow> {
     throw Error(body?.error || 'Unable to generate draft');
   }
   return response.json();
+}
+
+export async function setWorkflowTrash(
+  item: SavedWorkflow,
+  archived: boolean,
+): Promise<SavedWorkflow> {
+  const response = await fetch('/api/workflows/' + encodeURIComponent(item.graph.id) + '/trash', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ version: item.version, archived }),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok) throw Error(result?.error ?? 'Could not change workflow Trash status.');
+  return result;
 }
