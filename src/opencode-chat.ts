@@ -89,6 +89,7 @@ export async function chatWithTools(options: {
       if (answer.length > maxOutputChars)
         return {
           status: 'failed',
+          oversizedOutput: answer,
           summary: `Agent final response exceeded its ${maxOutputChars}-character limit. Increase the step output limit or reduce the requested output.`,
         };
       return { status: 'success', summary: answer };

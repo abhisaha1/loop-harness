@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 export type ProviderResult = {
   status: 'success' | 'failed' | 'cancelled' | 'blocked';
   summary: string;
+  oversizedOutput?: string;
 };
 export type ProviderTool = {
   name: string;
