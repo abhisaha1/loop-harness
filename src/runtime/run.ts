@@ -1,3 +1,4 @@
+import { agentArtifactContext } from '../agent-artifact';
 import type { Workflow } from '../../packages/shared/index';
 import { start, step, type Cursor } from '../engine';
 import { completeIteration, initialLoop, type LoopState } from '../loop';
@@ -62,7 +63,10 @@ export async function executeClaim(
             return [
               {
                 name: String(artifact.metadata.name),
-                content: artifact.bytes.toString('utf8').slice(0, 4000),
+                content: agentArtifactContext(
+                  String(artifact.metadata.media),
+                  artifact.bytes.toString('utf8'),
+                ),
               },
             ];
           }),

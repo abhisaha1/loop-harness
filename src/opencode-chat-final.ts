@@ -25,7 +25,8 @@ export async function finalizeAtToolLimit(options: {
       role: 'user',
       content:
         `The per-step ${limit} is exhausted. Do not call more tools. ` +
-        'Finish using the completed tool results and preserve the original requested format. State any limits within that format.',
+        `Return a complete answer within ${options.maxOutputChars} characters. ` +
+        'Use the completed tool results and preserve the original requested format. Shorten descriptions and keep evidence and limitations concise.',
     },
   ];
   const response = await options.request(options.url, {
@@ -56,6 +57,7 @@ export async function finalizeAtToolLimit(options: {
   if (answer.length > options.maxOutputChars)
     return {
       status: 'failed',
+      oversizedOutput: answer,
       summary: `Agent final response exceeded its ${options.maxOutputChars}-character limit after reaching its ${limit}. Increase the step output limit or reduce the requested output.`,
     };
   if (options.toolOutputLimit) return { status: 'success', summary: answer };
