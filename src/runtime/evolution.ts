@@ -59,7 +59,7 @@ export async function evolveCompletedRun(
   }
   let phase = 'Preparing evolution';
   try {
-    const rows = config.history.list(graph.id);
+    const rows = config.history.listExperiments(graph.id);
     if (
       rows.length >= 20 ||
       rows.slice(0, 3).filter((row) => row.decision === 'rejected' || row.decision === 'error')

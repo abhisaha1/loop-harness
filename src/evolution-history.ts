@@ -39,6 +39,21 @@ export function openEvolutionHistory(path: string) {
         .prepare('SELECT * FROM evolution_events WHERE workflow=? ORDER BY id DESC LIMIT 100')
         .all(workflow);
     },
+    listExperiments(workflow: string) {
+      return db
+        .prepare(
+          "SELECT * FROM evolution_events WHERE workflow=? AND decision NOT IN ('review_suggestion','review_no_change') ORDER BY id DESC LIMIT 100",
+        )
+        .all(workflow);
+    },
+    latestReview(workflow: string, version: string) {
+      const row = db
+        .prepare(
+          "SELECT payload FROM evolution_events WHERE workflow=? AND version=? AND decision IN ('review_suggestion','review_no_change') ORDER BY id DESC LIMIT 1",
+        )
+        .get(workflow, version);
+      return row ? (JSON.parse(String(row.payload)) as unknown) : null;
+    },
     close: () => db.close(),
   };
 }

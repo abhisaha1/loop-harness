@@ -1,0 +1,68 @@
+import type { openArtifacts } from '../artifacts';
+import type { EvolutionControls } from '../evolution-config';
+import { reviewRecordedRun } from '../evolution-review';
+import { recordedReviewEvidence } from '../evolution-review-evidence';
+import type { openMemory } from '../memory';
+import type { Provider } from '../providers';
+import type { openRunHistory } from '../run-history';
+import type { openVersions } from '../versions';
+
+export class ReviewRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: 404 | 409 | 503,
+  ) {
+    super(message);
+  }
+}
+
+export function recordedRunReviewer(options: {
+  versions: ReturnType<typeof openVersions>;
+  history: ReturnType<typeof openRunHistory>;
+  artifacts: ReturnType<typeof openArtifacts>;
+  memory?: ReturnType<typeof openMemory>;
+  evolution?: EvolutionControls;
+  provider?: Provider;
+  busy: () => boolean;
+  reserve: (work: Promise<unknown>) => void;
+}) {
+  const { versions, history, artifacts, memory, evolution, provider } = options;
+  return async (id: string, version: string, clientSignal: AbortSignal) => {
+    if (!provider || !evolution)
+      throw new ReviewRequestError('Configure OpenCode to review recorded runs.', 503);
+    if (options.busy())
+      throw new ReviewRequestError('Wait for the current agent run to finish.', 409);
+    if (version !== versions.head(id))
+      throw new ReviewRequestError(
+        'The workflow version changed. Reload the workflow and try again.',
+        409,
+      );
+    const graph = versions.get(id, version);
+    if (!graph) throw new ReviewRequestError('Workflow not found.', 404);
+    const run = history.latestSuccess(id, version);
+    if (!run)
+      throw new ReviewRequestError('Run this version successfully before reviewing it.', 409);
+    const evidence = recordedReviewEvidence(id, run.id, history.events(run.id), artifacts, memory);
+    if (!evidence.sources.length)
+      throw new ReviewRequestError('That run has no saved inputs or outputs to review.', 409);
+    const signal = AbortSignal.any([clientSignal, AbortSignal.timeout(60000)]);
+    const task = reviewRecordedRun(provider, graph, run.id, evidence, signal).then((review) => {
+      if (signal.aborted)
+        throw new ReviewRequestError('The review timed out or was cancelled.', 409);
+      if (versions.head(id) !== version)
+        throw new ReviewRequestError(
+          'The workflow changed during the review. Reload and try again.',
+          409,
+        );
+      evolution.history.record({
+        workflow: id,
+        version,
+        decision: review.recommendation ? 'review_suggestion' : 'review_no_change',
+        experiment: review,
+      });
+      return review;
+    });
+    options.reserve(task);
+    return task;
+  };
+}

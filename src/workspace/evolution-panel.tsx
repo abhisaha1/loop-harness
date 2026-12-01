@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { EvolutionReview } from './evolution-review';
 import { EvolutionControls } from './evolution-controls';
 
 type Event = {
@@ -76,6 +77,7 @@ export function EvolutionPanel({ workflowId, version }: { workflowId: string; ve
         <summary className="cursor-pointer font-medium text-foreground">
           Evolution · {events.length} recorded experiments
         </summary>
+        <EvolutionReview workflowId={workflowId} version={version} />
         <EvolutionControls workflowId={workflowId} />
         {error && <p role="alert">Evolution history unavailable.</p>}
         {!error && !events.length && <p>No experiments recorded yet.</p>}

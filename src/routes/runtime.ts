@@ -2,6 +2,7 @@ import type { Hono } from 'hono';
 import type { openArtifacts } from '../artifacts';
 import type { openVersions } from '../versions';
 import type { createRuntime } from '../runtime/runtime';
+import { registerEvolutionReviewRoutes } from './evolution-review';
 import { registerEvolutionSettingsRoutes } from './evolution-settings';
 import { runEvolutionDemo } from '../evolution-demo';
 import { workflow } from '../../packages/shared/index';
@@ -12,6 +13,7 @@ export function registerRuntimeRoutes(
   runtime: ReturnType<typeof createRuntime>,
   artifacts: ReturnType<typeof openArtifacts>,
 ) {
+  registerEvolutionReviewRoutes(app, store, runtime.evolutionControls, runtime.review);
   registerEvolutionSettingsRoutes(app, store, runtime.evolutionControls, runtime.latestLearning);
   app.get('/api/workflows/:id/evolution', (c) =>
     c.json(runtime.evolutionHistory(c.req.param('id'))),
