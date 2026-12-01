@@ -5,6 +5,7 @@ import { EvolutionFailure } from '../evolution-response';
 import { ReviewRequestError, type recordedRunReviewer } from '../runtime/evolution-review';
 import type { EvolutionControls } from '../evolution-config';
 import type { openVersions } from '../versions';
+import type { ReviewResources } from '../evolution-review-resources';
 
 export function registerEvolutionReviewRoutes(
   app: Hono,
@@ -13,6 +14,7 @@ export function registerEvolutionReviewRoutes(
   review: ReturnType<typeof recordedRunReviewer>,
   canApply: (id: string) => boolean,
   validate: (graph: Workflow) => void,
+  resources: () => Promise<ReviewResources>,
 ) {
   const path = '/api/workflows/:id/evolution/review';
   app.get(path, (c) => {
@@ -63,6 +65,7 @@ export function registerEvolutionReviewRoutes(
           controls,
           canApply,
           validate,
+          catalog: input.accept ? await resources() : undefined,
         }),
       );
     } catch (error) {

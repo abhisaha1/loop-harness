@@ -102,7 +102,7 @@ test.each([
   [[{ step: 'summary', artifactName: 'other.json' }], 'rename a declared'],
   [[{ step: 'research', maxToolCalls: 256 }], 'invalid format'],
   [[{ step: 'research', artifactName: '../other.json' }], 'invalid format'],
-  [[{ step: 'research', capabilities: ['scripts'] }], 'invalid format'],
+  [[{ step: 'research', capabilities: ['scripts'] }], 'available capabilities'],
   [[{ step: 'research', maxToolCalls: 48 }], 'match the current step'],
   [
     [

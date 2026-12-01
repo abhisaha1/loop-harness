@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { node, type Workflow } from '../packages/shared/index';
 import { EvolutionFailure } from './evolution-response';
+import {
+  reviewResourceFields,
+  reviewResourceSettings,
+  validateReviewResources,
+  type ReviewResources,
+} from './evolution-review-resources';
 import { redactInput } from './redact-input';
 
 type Agent = Extract<Workflow['nodes'][number], { type: 'agent' }>;
@@ -23,6 +29,7 @@ export const agentSettingsChange = z
         z
           .object({
             step: stepId,
+            ...reviewResourceFields,
             instructions: reviewInstructions.optional(),
             artifactName: z
               .string()
@@ -43,7 +50,7 @@ export function reviewAgentSettings(agent: Agent) {
   return {
     provider: agent.provider,
     capabilities: agent.capabilities ?? [],
-    hasSkill: Boolean(agent.skill),
+    skill: agent.skill ?? null,
     artifactName: agent.artifactName ?? null,
     maxToolCalls: agent.maxToolCalls ?? 48,
     maxToolOutputChars: agent.maxToolOutputChars ?? 48000,
@@ -51,7 +58,11 @@ export function reviewAgentSettings(agent: Agent) {
   };
 }
 
-export function configureAgents(graph: Workflow, change: z.infer<typeof agentSettingsChange>) {
+export function configureAgents(
+  graph: Workflow,
+  change: z.infer<typeof agentSettingsChange>,
+  resources: ReviewResources,
+) {
   const updates = new Map(change.steps.map(({ step, ...patch }) => [step, patch]));
   if (updates.size !== change.steps.length)
     throw new EvolutionFailure('The suggestion lists the same agent step more than once.');
@@ -70,6 +81,7 @@ export function configureAgents(graph: Workflow, change: z.infer<typeof agentSet
       throw new EvolutionFailure('Each settings change must identify an existing agent step.');
     const patch = updates.get(step)!;
     const updated = { ...current, ...patch };
+    if (patch.skill || patch.capabilities) validateReviewResources(updated, resources);
     if (patch.artifactName && patch.artifactName !== current.artifactName) {
       if (current.artifactName)
         throw new EvolutionFailure('The suggestion would rename a declared workflow artifact.');
@@ -78,11 +90,16 @@ export function configureAgents(graph: Workflow, change: z.infer<typeof agentSet
         throw new EvolutionFailure('The suggested artifact name is already in use.');
       usedNames.add(name);
     }
-    const settingsChanges = settings.flatMap(({ key, label, fallback }) => {
+    const settingsChanges = settings.flatMap<{
+      label: string;
+      currentValue: string | number;
+      suggestedValue: string | number;
+    }>(({ key, label, fallback }) => {
       const currentValue = current[key] ?? fallback;
       const suggestedValue = updated[key] ?? fallback;
       return currentValue === suggestedValue ? [] : [{ label, currentValue, suggestedValue }];
     });
+    settingsChanges.push(...reviewResourceSettings(current, updated, resources));
     const promptChanged = current.instructions.trim() !== updated.instructions.trim();
     if (!settingsChanges.length && !promptChanged)
       throw new EvolutionFailure('The suggested settings and instructions match the current step.');

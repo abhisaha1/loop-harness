@@ -6,6 +6,7 @@ import type { openMemory } from '../memory';
 import type { Provider } from '../providers';
 import type { openRunHistory } from '../run-history';
 import type { openVersions } from '../versions';
+import type { ReviewResources } from '../evolution-review-resources';
 
 export class ReviewRequestError extends Error {
   constructor(
@@ -23,6 +24,7 @@ export function recordedRunReviewer(options: {
   memory?: ReturnType<typeof openMemory>;
   evolution?: EvolutionControls;
   provider?: Provider;
+  resources: () => Promise<ReviewResources>;
   busy: () => boolean;
   reserve: (work: Promise<unknown>) => void;
 }) {
@@ -46,22 +48,25 @@ export function recordedRunReviewer(options: {
     if (!evidence.sources.length)
       throw new ReviewRequestError('That run has no saved inputs or outputs to review.', 409);
     const signal = AbortSignal.any([clientSignal, AbortSignal.timeout(60000)]);
-    const task = reviewRecordedRun(provider, graph, run.id, evidence, signal).then((review) => {
-      if (signal.aborted)
-        throw new ReviewRequestError('The review timed out or was cancelled.', 409);
-      if (versions.head(id) !== version)
-        throw new ReviewRequestError(
-          'The workflow changed during the review. Reload and try again.',
-          409,
-        );
-      evolution.history.record({
-        workflow: id,
-        version,
-        decision: review.recommendation ? 'review_suggestion' : 'review_no_change',
-        experiment: review,
+    const task = options
+      .resources()
+      .then((catalog) => reviewRecordedRun(provider, graph, run.id, evidence, signal, catalog))
+      .then((review) => {
+        if (signal.aborted)
+          throw new ReviewRequestError('The review timed out or was cancelled.', 409);
+        if (versions.head(id) !== version)
+          throw new ReviewRequestError(
+            'The workflow changed during the review. Reload and try again.',
+            409,
+          );
+        evolution.history.record({
+          workflow: id,
+          version,
+          decision: review.recommendation ? 'review_suggestion' : 'review_no_change',
+          experiment: review,
+        });
+        return evolution.history.latestReview(id, version);
       });
-      return evolution.history.latestReview(id, version);
-    });
     options.reserve(task);
     return task;
   };
