@@ -1,10 +1,14 @@
 import { z } from 'zod';
 import { workflow, type Workflow } from '../packages/shared/index';
 import { EvolutionFailure } from './evolution-response';
+import {
+  agentSettingsChange,
+  configureAgents,
+  reviewInstructions as instructions,
+  stepId,
+  type AgentSettingsPreview,
+} from './evolution-review-settings';
 import { redactInput } from './redact-input';
-
-const stepId = z.string().trim().min(1).max(128);
-const instructions = z.string().trim().min(1).max(4500);
 
 export const reviewChange = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('update_prompt'), step: stepId, instructions }).strict(),
@@ -17,6 +21,7 @@ export const reviewChange = z.discriminatedUnion('kind', [
     })
     .strict(),
   z.object({ kind: z.literal('delete_step'), step: stepId }).strict(),
+  agentSettingsChange,
 ]);
 
 export type ReviewChange = z.infer<typeof reviewChange>;
@@ -26,10 +31,15 @@ export function validateReviewChange(graph: Workflow, input: unknown) {
   if (!parsed.success)
     throw new EvolutionFailure('The suggested step change has an invalid format.');
   const change = parsed.data;
-  const target = graph.nodes.find((node) => node.id === change.step);
+  const target = 'step' in change ? graph.nodes.find((node) => node.id === change.step) : undefined;
+  let agentSettings: AgentSettingsPreview[] | undefined;
   let { nodes, edges, entry } = graph;
 
-  if (change.kind === 'add_step') {
+  if (change.kind === 'configure_agents') {
+    const update = configureAgents(graph, change);
+    nodes = update.nodes;
+    agentSettings = update.previews;
+  } else if (change.kind === 'add_step') {
     if (target) throw new EvolutionFailure('The suggested new step already exists.');
     if (!nodes.some((node) => node.id === change.after))
       throw new EvolutionFailure('The insertion point does not exist.');
@@ -96,7 +106,8 @@ export function validateReviewChange(graph: Workflow, input: unknown) {
     change,
     preview: {
       currentInstructions: target?.type === 'agent' ? redactInput(target.instructions) : null,
-      instructions: change.kind === 'delete_step' ? null : change.instructions,
+      instructions: 'instructions' in change ? change.instructions : null,
+      ...(agentSettings && { agentSettings }),
       addedEdges: updated.data.edges.filter((edge) => !before.has(key(edge))),
       removedEdges: graph.edges.filter((edge) => !after.has(key(edge))),
       entry: graph.entry === entry ? null : entry,
