@@ -1,3 +1,4 @@
+import { artifactLearnings } from './artifact-learnings';
 import { agentPromptLimit } from './agent-prompt';
 import { recordedToolActivity } from './evolution-review-tools';
 import type { openArtifacts } from './artifacts';
@@ -103,17 +104,11 @@ export function recordedReviewEvidence(
       continue;
     }
     if (value && typeof value === 'object' && !Array.isArray(value)) {
-      const { workflow_learnings, ...output } = value as Record<string, unknown>;
+      const output = { ...(value as Record<string, unknown>) };
+      delete output.workflow_learnings;
       source(reference.step, 'JSON artifact', JSON.stringify(output), 3800);
-      if (Array.isArray(workflow_learnings)) {
-        for (const learning of workflow_learnings
-          .filter((item) => typeof item === 'string')
-          .slice(0, 5))
-          learnings.push({
-            source: 'Proposed in the artifact',
-            text: redactInput(learning).slice(0, 500),
-          });
-      }
+      for (const text of artifactLearnings(value).slice(0, 5))
+        learnings.push({ source: 'Proposed in the artifact', text: text.slice(0, 500) });
     } else source(reference.step, 'JSON artifact', text, 3800);
   }
   const saved = (memory?.list(workflowId) ?? []).slice(0, 3).map((row) => ({

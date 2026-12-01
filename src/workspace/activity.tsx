@@ -1,18 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { WorkspaceState } from './use-workspace';
 import { ActivityLogs } from './activity-logs';
-import {
-  fetchArtifacts,
-  fetchHandoffs,
-  fetchLearnings,
-  saveLearning,
-  type ArtifactRecord,
-  type HandoffReceipt,
-  type LearningRecord,
-} from './run-api';
+import { fetchArtifacts, fetchHandoffs, type ArtifactRecord, type HandoffReceipt } from './run-api';
 import { ActivityOutputs } from './activity-outputs';
 import { ActivityFrame } from './activity-frame';
 import { RunOverview } from './run-overview';
+import { WorkflowLearnings } from './workflow-learnings';
 export function ActivityPanel({
   tab,
   setTab,
@@ -29,16 +22,13 @@ export function ActivityPanel({
 }: WorkspaceState) {
   const workflowId = selectedWorkflow?.graph.id;
   const [handoffs, setHandoffs] = useState<HandoffReceipt[]>([]);
-  const [learnings, setLearnings] = useState<LearningRecord[]>([]);
   const [artifacts, setArtifacts] = useState<ArtifactRecord[]>([]);
-  const [learningDraft, setLearningDraft] = useState('');
   const [viewMessage, setViewMessage] = useState('');
-  const [savingLearning, setSavingLearning] = useState(false);
   const [loadedView, setLoadedView] = useState('');
   const [stepFilter, setStepFilter] = useState<{ run: string; step: string }>();
   const runId = currentRun?.id;
   const filter = stepFilter?.run === runId ? stepFilter?.step : undefined;
-  const viewKey = workflowId + ':' + (tab === 'Learnings' ? '' : (runId ?? '')) + ':' + tab;
+  const viewKey = workflowId + ':' + (runId ?? '') + ':' + tab;
   function showStep(id: string) {
     if (!runId) return;
     setSelected(id);
@@ -50,9 +40,8 @@ export function ActivityPanel({
     let current = true;
     setViewMessage('');
     if (loadedView !== viewKey) setLoadedView('');
-    if (!activityOpen || !workflowId || tab === 'Logs') {
+    if (!activityOpen || !workflowId || tab === 'Logs' || tab === 'Learnings') {
       setHandoffs([]);
-      setLearnings([]);
       setArtifacts([]);
       return () => {
         current = false;
@@ -64,13 +53,6 @@ export function ActivityPanel({
           const data = runId ? await fetchHandoffs(workflowId, runId) : [];
           if (current) {
             setHandoffs(data);
-            setLoadedView(viewKey);
-          }
-        }
-        if (tab === 'Learnings') {
-          const data = await fetchLearnings(workflowId);
-          if (current) {
-            setLearnings(data);
             setLoadedView(viewKey);
           }
         }
@@ -97,21 +79,6 @@ export function ActivityPanel({
       clearInterval(timer);
     };
   }, [workflowId, tab, runId, viewKey, currentRun?.updatedAt, activityOpen]);
-
-  async function addLearning() {
-    if (!workflowId || !learningDraft.trim()) return;
-    setSavingLearning(true);
-    setViewMessage('');
-    try {
-      await saveLearning(workflowId, learningDraft.trim());
-      setLearningDraft('');
-      setLearnings(await fetchLearnings(workflowId));
-    } catch (error) {
-      setViewMessage(error instanceof Error ? error.message : 'Unable to save learning');
-    } finally {
-      setSavingLearning(false);
-    }
-  }
 
   return (
     <ActivityFrame open={activityOpen} close={() => setActivityOpen(false)}>
@@ -164,6 +131,14 @@ export function ActivityPanel({
             preview={events}
             showNewsroom={!selectedWorkflow?.archived}
           />
+        ) : tab === 'Learnings' ? (
+          <WorkflowLearnings
+            key={viewKey}
+            workflowId={workflowId}
+            runId={runId}
+            updatedAt={currentRun?.updatedAt}
+            archived={selectedWorkflow?.archived}
+          />
         ) : workflowId && loadedView !== viewKey ? (
           <div className="flex items-center gap-2 px-5 py-5 text-xs text-muted" role="status">
             <span className="inline-flex h-4 w-4 animate-spin rounded-full border-2 border-violet-400 border-t-transparent" />
@@ -174,13 +149,8 @@ export function ActivityPanel({
             tab={tab}
             workflowId={workflowId}
             handoffs={handoffs}
-            learnings={learnings}
             artifacts={artifacts}
             runs={runs}
-            learningDraft={learningDraft}
-            setLearningDraft={setLearningDraft}
-            addLearning={addLearning}
-            savingLearning={savingLearning}
           />
         ) : null}
       </div>

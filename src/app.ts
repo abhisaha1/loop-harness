@@ -87,7 +87,7 @@ export function createApp(
     token ? executorWorker : undefined,
     settings && (() => settings.credentials.scripts().map(({ name }) => name)),
   );
-  registerObservabilityRoutes(app, { handoffs: execution?.handoffs, memory: execution?.memory });
+  registerObservabilityRoutes(app, execution, history, store.isArchived);
   registerNewsroomRoutes(app);
   if (execution) registerRuntimeRoutes(app, store, execution.runtime, execution.artifacts);
   return app;
