@@ -2,6 +2,7 @@ import type { Workflow } from '../../packages/shared/index';
 import type { EvolutionControls } from '../evolution-config';
 import { validateReviewChange } from '../evolution-review-change';
 import type { openVersions } from '../versions';
+import type { ReviewResources } from '../evolution-review-resources';
 import { ReviewRequestError } from './evolution-review';
 
 export function decideReview(options: {
@@ -13,6 +14,7 @@ export function decideReview(options: {
   controls: EvolutionControls | undefined;
   canApply: (id: string) => boolean;
   validate: (graph: Workflow) => void;
+  catalog?: ReviewResources;
 }) {
   const { id, version, reviewId, accept, store, controls, canApply, validate } = options;
   if (!controls) throw new ReviewRequestError('Evolution history is unavailable.', 503);
@@ -46,7 +48,7 @@ export function decideReview(options: {
   const graph = store.get(id, version);
   if (graph?.status !== 'active')
     throw new ReviewRequestError('Activate this workflow before applying suggestions.', 409);
-  const update = validateReviewChange(graph, review.recommendation.change).graph;
+  const update = validateReviewChange(graph, review.recommendation.change, options.catalog).graph;
   validate(update);
   const next = store.commitEvolution(update, version, { ...event, decision: 'review_applied' });
   return {

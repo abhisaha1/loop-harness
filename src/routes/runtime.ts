@@ -20,6 +20,7 @@ export function registerRuntimeRoutes(
     runtime.review,
     runtime.canApplyReview,
     runtime.validate,
+    runtime.reviewResources,
   );
   registerEvolutionSettingsRoutes(app, store, runtime.evolutionControls, runtime.latestLearning);
   app.get('/api/workflows/:id/evolution', (c) =>

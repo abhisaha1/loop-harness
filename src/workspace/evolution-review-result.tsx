@@ -71,7 +71,9 @@ function Suggestion({
   const { change, preview } = suggestion;
   const title =
     change.kind === 'add_step'
-      ? 'Add step ' + change.step + ' after ' + change.after
+      ? 'Add step ' +
+        change.step +
+        (change.before ? ' before ' + change.before : ' after ' + change.after)
       : change.kind === 'delete_step'
         ? 'Delete step ' + change.step
         : change.kind === 'configure_agents'

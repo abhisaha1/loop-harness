@@ -15,6 +15,7 @@ import { recordCancelledRuns, recordInterruptedRuns } from './receipts';
 import { workflowValidator } from './validate';
 import { learningEvidence } from '../evolution-learning';
 import { recordedRunReviewer } from './evolution-review';
+import { listReviewResources } from '../evolution-review-resources';
 import { evolveCompletedRun } from './evolution';
 import type { EvolutionControls } from '../evolution-config';
 import type { CapabilityRegistry } from '../executor/registry';
@@ -123,7 +124,9 @@ export function createRuntime(
     tick();
     return run;
   }
+  const reviewResources = () => listReviewResources(options.skills, options.capabilities);
   const review = recordedRunReviewer({
+    resources: reviewResources,
     versions,
     history,
     artifacts,
@@ -148,6 +151,7 @@ export function createRuntime(
     evolutionHistory: (id: string) => options.evolution?.history.list(id) ?? [],
     evolutionControls: options.evolution,
     review,
+    reviewResources,
     canApplyReview: (id: string) => !closed && !active && !queue.runtime.hasPending(id),
     latestLearning: (id: string) => options.memory?.latest(id),
     capabilities: actions.capabilities,
