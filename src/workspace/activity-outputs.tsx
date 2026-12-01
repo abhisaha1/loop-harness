@@ -1,79 +1,18 @@
-import { Textarea } from '../components/ui/textarea';
-import { Button } from '../components/ui/button';
-import { Brain, FileText } from 'lucide-react';
-import type { ArtifactRecord, HandoffReceipt, LearningRecord, RunReceipt } from './run-api';
+import { FileText } from 'lucide-react';
+import type { ArtifactRecord, HandoffReceipt, RunReceipt } from './run-api';
 import { HandoffsView } from './handoffs-view';
 
 type Props = {
   tab: string;
   workflowId: string;
   handoffs: HandoffReceipt[];
-  learnings: LearningRecord[];
   artifacts: ArtifactRecord[];
   runs: RunReceipt[];
-  learningDraft: string;
-  setLearningDraft: (value: string) => void;
-  addLearning: () => Promise<void>;
-  savingLearning: boolean;
 };
 
 export function ActivityOutputs(props: Props) {
   if (props.tab === 'Handoffs') return <HandoffsView items={props.handoffs} runs={props.runs} />;
-  if (props.tab === 'Learnings') return <LearningsView {...props} />;
   return <ArtifactsView items={props.artifacts} workflowId={props.workflowId} />;
-}
-
-function LearningsView({
-  learnings,
-  learningDraft,
-  setLearningDraft,
-  addLearning,
-  savingLearning,
-}: Props) {
-  return (
-    <div className="space-y-3 p-4">
-      <form
-        className="flex items-end gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void addLearning();
-        }}
-      >
-        <label className="flex-1 text-xs text-muted">
-          Save a learning for future Agent steps
-          <Textarea
-            className="mt-1"
-            rows={2}
-            maxLength={4000}
-            value={learningDraft}
-            onChange={(event) => setLearningDraft(event.target.value)}
-            placeholder="Record a useful finding or preference…"
-          />
-        </label>
-        <Button size="sm" disabled={savingLearning || !learningDraft.trim()}>
-          {savingLearning ? 'Saving…' : 'Save learning'}
-        </Button>
-      </form>
-      {learnings.length ? (
-        learnings.map((learning) => (
-          <article key={learning.id} className="rounded border border-border p-3 text-xs">
-            <div className="flex items-center gap-2 font-medium">
-              <Brain size={13} /> {learning.source}{' '}
-              <time className="text-muted">
-                {new Date(Number(learning.created)).toLocaleString()}
-              </time>
-            </div>
-            <p className="mt-2 whitespace-pre-wrap break-words text-muted">{learning.body}</p>
-          </article>
-        ))
-      ) : (
-        <p className="text-xs text-muted">
-          No learnings saved yet. Add one above; matching learnings are included in later Agent
-          prompts for this workflow.
-        </p>
-      )}
-    </div>
-  );
 }
 
 function ArtifactsView({ items, workflowId }: { items: ArtifactRecord[]; workflowId: string }) {

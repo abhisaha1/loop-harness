@@ -12,6 +12,27 @@ export function openMemory(path: string) {
     db.prepare('INSERT INTO learning_fts VALUES(?,?,?,?,?)').run(workflow, id, source, now, body);
     return id;
   }
+  function bodiesFromRun(workflow: string, run: string) {
+    return db
+      .prepare('SELECT body FROM learning_fts WHERE workflow=? AND source=?')
+      .all(workflow, 'run:' + run)
+      .map((row) => String(row.body));
+  }
+  function saveFromRun(workflow: string, run: string, body: string) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const source = 'run:' + run;
+      const saved = db
+        .prepare('SELECT id FROM learning_fts WHERE workflow=? AND source=? AND body=? LIMIT 1')
+        .get(workflow, source, body);
+      const id = saved ? String(saved.id) : add(workflow, source, body);
+      db.exec('COMMIT');
+      return id;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
   function search(workflow: string, query: string, limit = 5) {
     const words = query
       .slice(0, 512)
@@ -46,5 +67,5 @@ export function openMemory(path: string) {
       .get(workflow);
     return row ? { id: String(row.id), body: String(row.body) } : undefined;
   }
-  return { add, search, list, latest, prune, close: () => db.close() };
+  return { add, search, list, latest, prune, bodiesFromRun, saveFromRun, close: () => db.close() };
 }

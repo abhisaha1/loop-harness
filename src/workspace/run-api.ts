@@ -83,3 +83,40 @@ export async function fetchRun(workflowId: string, runId: string) {
   if (!response.ok) throw Error('Unable to fetch run');
   return response.json() as Promise<RunReceipt & { events: StepReceipt[] }>;
 }
+
+export type RunLearning = {
+  id: string;
+  step: string;
+  artifact: string;
+  body: string;
+  saved: boolean;
+};
+
+function runLearningUrl(workflowId: string, runId: string) {
+  return (
+    '/api/workflows/' +
+    encodeURIComponent(workflowId) +
+    '/runs/' +
+    encodeURIComponent(runId) +
+    '/learnings'
+  );
+}
+
+export function fetchRunLearnings(workflowId: string, runId: string) {
+  return readJson<RunLearning[]>(
+    runLearningUrl(workflowId, runId),
+    'Unable to fetch suggested learnings',
+  );
+}
+
+export async function saveRunLearning(workflowId: string, runId: string, id: string) {
+  const response = await fetch(runLearningUrl(workflowId, runId), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id }),
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw Error(result?.error ?? 'Unable to save suggested learning');
+  }
+}
