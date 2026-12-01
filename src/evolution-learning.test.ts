@@ -32,7 +32,20 @@ test('rejects a judge quote that appears only in startup input, never in step ou
     createLearningValidator({ run })(graph, evidence, AbortSignal.timeout(1000)),
   ).resolves.toEqual({
     supported: false,
-    reason: 'The cited quote was absent from the recorded step output.',
+    reason: 'The cited quote was absent from the chosen step output.',
   });
   expect(evidence.outputs).toEqual([{ step: 'agent', output: 'Atlas shipped 12 fixes.' }]);
+});
+
+test('keeps verdict diagnostics readable without saving the raw response', async () => {
+  const evidence = learningEvidence('run', { id: 'l', body: 'It says 99 fixes.' }, [
+    { ...log, state: 'succeeded', summary: 'Atlas shipped 12 fixes.' },
+  ]);
+  const run = vi.fn(async () => ({
+    status: 'success' as const,
+    summary: 'Unexpected free text with private model data',
+  }));
+  await expect(
+    createLearningValidator({ run })(graph, evidence, AbortSignal.timeout(1000)),
+  ).rejects.toThrow('The learning judge returned an incomplete or ambiguous JSON response.');
 });

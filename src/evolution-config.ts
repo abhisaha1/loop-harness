@@ -113,6 +113,7 @@ export function configureEvolution(
       if (!settings.enabled || !supported(graph) || !apiKey || !model) return;
       const writer = provider(model);
       const judge = provider(settings.judgeModel || model);
+      const evaluate = createEvolutionEvaluator(writer, judge, settings.rubric);
       const snapshot = JSON.stringify(settings);
       return {
         workflowId: graph.id,
@@ -121,7 +122,8 @@ export function configureEvolution(
         history,
         propose: createEvolutionProposer(writer),
         validateLearning: createLearningValidator(judge),
-        evaluate: createEvolutionEvaluator(writer, judge, settings.rubric),
+        evaluate,
+        replay: evaluate.replay,
         isCurrent: () => JSON.stringify(read(graph)) === snapshot,
       };
     },

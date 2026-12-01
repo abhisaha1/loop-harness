@@ -4,13 +4,20 @@ import type { openEvolutionHistory } from '../evolution-history';
 import { evolveAtBoundary, rollbackRegression } from '../evolution-loop';
 import type { Evaluation } from '../evolution';
 import type { LearningEvidence, ValidateLearning } from '../evolution-learning';
-import { isTextOnlyExperiment } from '../evolution-evaluator';
+import { isTextOnlyExperiment, type FixtureReplay } from '../evolution-evaluator';
+import { EvolutionFailure } from '../evolution-response';
 
 export type RuntimeEvolution = {
   workflowId: string;
   fixture: string;
   minimumImprovement: number;
-  evaluate: (graph: Workflow, fixture: string, signal: AbortSignal) => Promise<Evaluation>;
+  evaluate: (
+    graph: Workflow,
+    fixture: string,
+    signal: AbortSignal,
+    replay?: FixtureReplay,
+  ) => Promise<Evaluation>;
+  replay: (graph: Workflow, fixture: string, signal: AbortSignal) => Promise<FixtureReplay>;
   propose: (
     graph: Workflow,
     version: string,
@@ -44,8 +51,9 @@ export async function evolveCompletedRun(
   function checkBoundary() {
     signal.throwIfAborted();
     if (!mayContinue() || !config.isCurrent() || versions.head(graph.id) !== version)
-      throw Error('Workflow changed during evaluation');
+      throw new EvolutionFailure('The workflow or evolution settings changed during evaluation.');
   }
+  let phase = 'Preparing evolution';
   try {
     const rows = config.history.list(graph.id);
     if (
@@ -58,8 +66,10 @@ export async function evolveCompletedRun(
     if (
       rows.some((row) => {
         const experiment = JSON.parse(String(row.payload)) as {
-          evidence?: { learningId?: string };
+          evidence?: { learningId?: string; fixtureChecked?: boolean };
         } | null;
+        if (row.decision === 'learning_unverified' && !experiment?.evidence?.fixtureChecked)
+          return false;
         return experiment?.evidence?.learningId === evidence.learning.id;
       })
     )
@@ -86,6 +96,7 @@ export async function evolveCompletedRun(
         config.propose(g, v, JSON.stringify({ fixture, previousExperiments }), signal),
     };
     const promotion = rows.find((row) => row.decision === 'promoted' && row.promoted === version);
+    phase = 'Checking a previous promotion';
     if (
       promotion &&
       (await rollbackRegression(
@@ -98,9 +109,24 @@ export async function evolveCompletedRun(
     )
       return;
     checkBoundary();
-    const learning = await config.validateLearning(graph, evidence, signal);
+    phase = 'Replaying the current workflow';
+    const baseline = await config.replay(graph, config.fixture, signal);
     checkBoundary();
-    const origin = { learningId: evidence.learning.id, runId: evidence.runId };
+    phase = 'Checking the learning';
+    const learning = await config.validateLearning(
+      graph,
+      {
+        ...evidence,
+        replay: { input: config.fixture, outputs: baseline.outputs },
+      },
+      signal,
+    );
+    checkBoundary();
+    const origin = {
+      learningId: evidence.learning.id,
+      runId: evidence.runId,
+      fixtureChecked: true,
+    };
     if (!learning.supported) {
       config.history.record({
         workflow: graph.id,
@@ -112,14 +138,26 @@ export async function evolveCompletedRun(
     }
     const proof = {
       ...origin,
+      source: learning.source,
       step: learning.step,
       quote: learning.quote,
       reason: learning.reason,
     };
+    let cachedBaseline: FixtureReplay | undefined = baseline;
+    phase = 'Proposing a workflow change';
     await evolveAtBoundary(
       {
         ...options,
         evidence: proof,
+        async evaluate(candidate, fixture) {
+          phase = cachedBaseline ? 'Scoring the current workflow' : 'Evaluating the candidate';
+          checkBoundary();
+          const replay = cachedBaseline;
+          cachedBaseline = undefined;
+          const result = await config.evaluate(candidate, fixture, signal, replay);
+          checkBoundary();
+          return result;
+        },
         propose: (g, v, fixture) =>
           config.propose(
             g,
@@ -137,7 +175,17 @@ export async function evolveCompletedRun(
       config.fixture,
       version,
     );
-  } catch {
-    config.history.record({ workflow: graph.id, version, decision: 'error' });
+  } catch (error) {
+    const reason = signal.aborted
+      ? 'The experiment reached its three-minute deadline.'
+      : error instanceof EvolutionFailure
+        ? error.message
+        : 'An unexpected error stopped the experiment.';
+    config.history.record({
+      workflow: graph.id,
+      version,
+      decision: 'error',
+      experiment: { phase, reason, runId: evidence?.runId },
+    });
   }
 }
