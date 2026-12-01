@@ -119,7 +119,7 @@ export function AgentStepFields({
           })}
           {secrets.length === 0 && (
             <p className="text-muted">
-              No secrets configured. Add LOOP_EXECUTOR_SECRET_NAME to the host environment.
+              No credentials configured. Add a named script credential in Settings.
             </p>
           )}
           <p className="text-muted">

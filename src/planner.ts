@@ -1,3 +1,4 @@
+import { promptText, type PromptSnapshot } from './settings/prompts';
 import { randomUUID } from 'node:crypto';
 import { workflow } from '../packages/shared/index';
 import type { Provider } from './providers';
@@ -24,6 +25,7 @@ export async function planDraft(
   provider: Provider,
   signal: AbortSignal,
   resources: PlannerResources = { agentProvider: 'mock', capabilities: [], skills: [] },
+  prompts?: PromptSnapshot,
 ) {
   if (!goal.trim() || goal.length > 2000) throw Error('Goal must contain 1–2000 characters');
   const capabilities =
@@ -43,10 +45,7 @@ export async function planDraft(
       JSON.stringify(resources.agentProvider) +
       ',"skill":"installed-skill-id","capabilities":["registered-capability-id"]}],',
     '"edges":[{"from":"a","to":"b","when":"always"}]}',
-    'Create 1–4 sequential agent jobs using the configured agent provider.',
-    'Use only installed skill IDs and available capability IDs from the catalogs below.',
-    'Choose relevant skills and the minimum capabilities each step needs. An installed skill gives instructions, not tools; grant a capability that provides every tool the chosen skill declares.',
-    'These are draft suggestions for human review before activation. Do not select unavailable capabilities or secrets.',
+    promptText('planner', prompts),
     'Available capabilities: ' + JSON.stringify(capabilities),
     'Installed skills: ' + JSON.stringify(skills),
     'Goal: ' + JSON.stringify(goal),

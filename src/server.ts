@@ -1,5 +1,5 @@
 import { serve } from '@hono/node-server';
-import { app, store, history, execution } from './app';
+import { app, store, history, execution, instanceSettings } from './app';
 import { registerStatic } from './static';
 
 registerStatic(app, new URL('../dist/', import.meta.url).pathname);
@@ -15,6 +15,7 @@ function shutdown() {
     await execution?.runtime.close();
     store.close();
     history.close();
+    instanceSettings.close();
     process.exit(0);
   });
 }

@@ -204,3 +204,25 @@ text-only agent, or remove a redundant agent without removing a declared artifac
 The popup previews the affected steps and connections. **Yes, apply** saves and
 activates a new version of the same workflow. **No, dismiss** records the decision
 in History without changing the graph.
+
+### Instance Settings
+
+Open **Settings** from the workflow sidebar. Operator authentication is required. Prompt
+edits apply to new requests. A waiting workflow resumes with the prompt revision it started
+with. Keys provided by the deployment stay managed there.
+
+To enable API keys and named script credentials saved through Settings, generate a dedicated
+32-byte hex key with `openssl rand -hex 32`. Set `LOOP_SETTINGS_KEY` in the harness service’s
+private environment file (`.env.executor` by default), or set `LOOP_SETTINGS_KEY_FILE` to an
+absolute path to a mounted file containing that key. Keep the key with your deployment backups
+so the instance can decrypt its saved credentials after a restore.
+
+**Providers** supports named OpenAI-compatible connections. Add an exact origin such as
+`http://model-host:11434` to the comma-separated `LOOP_PROVIDER_ALLOWED_ORIGINS` in the
+Compose project’s `.env` and recreate the harness container. Use the address reachable from the
+harness container. Then add the connection with a base URL such as
+`http://model-host:11434/v1` and enter a model ID. If authentication is required, save its key
+under **Credentials**. Test the saved connection and assign it to the desired roles.
+The connection test requests the model catalog without generating a response. Existing
+`LOOP_AI_PROVIDER`, `LOOP_EXEC_PROVIDER`, and `LOOP_PLANNER` settings remain the deployment
+defaults until a connection is assigned to the corresponding role.

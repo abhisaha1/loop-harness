@@ -1,3 +1,4 @@
+import type { PromptSnapshot } from '../settings/prompts';
 import type { openArtifacts } from '../artifacts';
 import type { EvolutionControls } from '../evolution-config';
 import { reviewRecordedRun } from '../evolution-review';
@@ -26,6 +27,7 @@ export function recordedRunReviewer(options: {
   provider?: Provider;
   resources: () => Promise<ReviewResources>;
   busy: () => boolean;
+  snapshot?: () => PromptSnapshot;
   reserve: (work: Promise<unknown>) => void;
 }) {
   const { versions, history, artifacts, memory, evolution, provider } = options;
@@ -50,9 +52,12 @@ export function recordedRunReviewer(options: {
     if (!evidence.sources.length)
       throw new ReviewRequestError('That run has no saved inputs or outputs to review.', 409);
     const signal = AbortSignal.any([clientSignal, AbortSignal.timeout(60000)]);
+    const prompts = options.snapshot?.();
     const task = options
       .resources()
-      .then((catalog) => reviewRecordedRun(provider, graph, run.id, evidence, signal, catalog))
+      .then((catalog) =>
+        reviewRecordedRun(provider, graph, run.id, evidence, signal, catalog, prompts),
+      )
       .then((review) => {
         if (signal.aborted)
           throw new ReviewRequestError('The review timed out or was cancelled.', 409);

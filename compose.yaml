@@ -17,6 +17,7 @@ services:
       LOOP_AI_PROVIDER: ${LOOP_AI_PROVIDER:-opencode}
       LOOP_OPENCODE_BASE_URL: ${LOOP_OPENCODE_BASE_URL:-https://opencode.ai/inference/openai/v1}
       OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
+      LOOP_PROVIDER_ALLOWED_ORIGINS: ${LOOP_PROVIDER_ALLOWED_ORIGINS:-}
       LOOP_AGENT_BROWSER_CDP: ${LOOP_AGENT_BROWSER_CDP:-}
       LOOP_EXECUTOR_URL: ${LOOP_EXECUTOR_URL:-http://executor:3199}
       LOOP_EXECUTOR_TOKEN_FILE: /run/secrets/loop_executor_token
