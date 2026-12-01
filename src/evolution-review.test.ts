@@ -53,8 +53,8 @@ test('reviews a tool-enabled workflow from its saved run without granting tools 
           step: 'research',
           instructions: 'Collect and verify sources.',
         },
-        evidenceId: 'output-3',
-        quote: 'An unverified article',
+        evidenceId: 'output-3.1',
+        quote: 'A deliberately inaccurate model quote',
       },
     }),
   }));
@@ -131,6 +131,7 @@ test('reviews a tool-enabled workflow from its saved run without granting tools 
           instructions: 'Collect and verify sources.',
         },
         evidenceKind: 'JSON artifact',
+        quote: '{"results":["An unverified article"]}',
       },
     });
     expect(run).toHaveBeenCalledOnce();
@@ -162,8 +163,8 @@ test('reviews a tool-enabled workflow from its saved run without granting tools 
             after: 'research',
             instructions: 'Check the recorded sources.',
           },
-          evidenceId: 'output-3',
-          quote: 'An unverified article',
+          evidenceId: 'output-3.1',
+          quote: 'A deliberately inaccurate model quote',
         },
       }),
     });
