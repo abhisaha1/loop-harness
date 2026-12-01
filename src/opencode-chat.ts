@@ -115,19 +115,28 @@ export async function chatWithTools(options: {
       const rawArgs = String(call.function?.arguments ?? '');
       if (rawArgs.length > 8000)
         return { status: 'failed', summary: 'OpenCode returned tool arguments larger than 8 KB.' };
+      const started = performance.now();
+      let action: string | undefined;
+      let errorMessage: string | undefined;
       let result: string;
       try {
         const args = JSON.parse(rawArgs) as unknown;
+        action = tool.describeCall?.(args);
         result = await tool.execute(args, options.signal);
-        tool.onEvent?.(
-          tool.name + ' completed.',
-          tool.eventResult ? result.slice(0, 700) : undefined,
-        );
       } catch (error) {
-        result = 'Tool failed: ' + safeError(error);
-        tool?.onEvent?.(tool.name + ' failed: ' + safeError(error));
+        errorMessage = safeError(error);
+        result = 'Tool failed: ' + errorMessage;
       }
       const bounded = boundToolOutput(result, toolOutputChars, maxToolOutputChars);
+      const label = action ? tool.name + ' ' + action : tool.name;
+      const status = errorMessage === undefined ? ' completed.' : ' failed: ' + errorMessage;
+      const metrics = action
+        ? ` ${Math.round(performance.now() - started)} ms · ${result.length} chars · budget ${bounded.totalChars}/${maxToolOutputChars} chars.`
+        : '';
+      tool.onEvent?.(
+        label + status + metrics,
+        tool.eventResult && errorMessage === undefined ? result.slice(0, 700) : undefined,
+      );
       if (bounded.error)
         return {
           status: 'failed',

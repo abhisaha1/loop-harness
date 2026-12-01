@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import type { ProviderTool } from '../providers';
+import { browserCommandError, describeBrowserAction } from './browser-receipt';
 
 const executeFile = promisify(execFile);
 const forbidden = new Set([
@@ -57,6 +58,13 @@ export function browserTool(options: {
       additionalProperties: false,
     },
     onEvent: options.onEvent,
+    describeCall: (input) => {
+      try {
+        return describeBrowserAction(browserArguments(input));
+      } catch {
+        return 'browser command';
+      }
+    },
     async execute(input, signal) {
       if (!/^[0-9]{1,5}$/.test(options.cdpPort) || Number(options.cdpPort) > 65535)
         throw Error('Set LOOP_AGENT_BROWSER_CDP to the Hermes browser tunnel port.');
@@ -84,7 +92,9 @@ export function browserTool(options: {
       const run: BrowserRun =
         options.run ??
         (async (file, args, settings) => {
-          const result = await executeFile(file, args, settings);
+          const result = await executeFile(file, args, settings).catch((error: unknown) => {
+            throw browserCommandError(error);
+          });
           return { stdout: String(result.stdout), stderr: String(result.stderr) };
         });
       const result = await run('agent-browser', args, {

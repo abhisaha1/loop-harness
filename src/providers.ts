@@ -11,6 +11,7 @@ export type ProviderTool = {
   execute(input: unknown, signal: AbortSignal): Promise<string>;
   onEvent?: (summary: string, result?: string) => void;
   eventResult?: boolean;
+  describeCall?: (input: unknown) => string;
 };
 export interface Provider {
   run(
