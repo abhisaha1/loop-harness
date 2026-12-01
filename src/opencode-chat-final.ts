@@ -1,3 +1,4 @@
+import { promptText, type PromptSnapshot } from './settings/prompts';
 import type { ProviderResult } from './providers';
 
 type Message = Record<string, unknown>;
@@ -10,6 +11,7 @@ export async function finalizeAtToolLimit(options: {
   model: string;
   messages: Message[];
   signal: AbortSignal;
+  prompts?: PromptSnapshot;
   maxToolCalls: number;
   toolOutputLimit?: number;
   maxOutputChars: number;
@@ -26,13 +28,14 @@ export async function finalizeAtToolLimit(options: {
       content:
         `The per-step ${limit} is exhausted. Do not call more tools. ` +
         `Return a complete answer within ${options.maxOutputChars} characters. ` +
-        'Use the completed tool results and preserve the original requested format. Shorten descriptions and keep evidence and limitations concise.',
+        promptText('toolFinal', options.prompts),
     },
   ];
   const response = await options.request(options.url, {
     method: 'POST',
+    redirect: 'error',
     headers: {
-      authorization: 'Bearer ' + options.apiKey,
+      ...(options.apiKey && { authorization: 'Bearer ' + options.apiKey }),
       'content-type': 'application/json',
     },
     body: JSON.stringify({ model: options.model, messages }),
@@ -75,6 +78,6 @@ function parse(value: string): { choices?: { message?: FinalMessage }[] } | unde
   }
 }
 
-function looksLikeToolRequest(value: string) {
+export function looksLikeToolRequest(value: string) {
   return /<｜DSML｜|<\|tool_call\|>|\bto=(?:Bash|functions\.)/i.test(value);
 }

@@ -1,3 +1,4 @@
+import type { PromptSnapshot } from './settings/prompts';
 import { spawn } from 'node:child_process';
 
 export type ProviderResult = {
@@ -19,7 +20,12 @@ export interface Provider {
     prompt: string,
     signal: AbortSignal,
     tools?: ProviderTool[],
-    options?: { maxToolCalls?: number; maxToolOutputChars?: number; maxOutputChars?: number },
+    options?: {
+      maxToolCalls?: number;
+      maxToolOutputChars?: number;
+      maxOutputChars?: number;
+      prompts?: PromptSnapshot;
+    },
   ): Promise<ProviderResult>;
 }
 

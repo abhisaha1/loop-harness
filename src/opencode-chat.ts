@@ -1,5 +1,6 @@
+import { promptText, type PromptSnapshot } from './settings/prompts';
 import type { ProviderResult, ProviderTool } from './providers';
-import { finalizeAtToolLimit } from './opencode-chat-final';
+import { finalizeAtToolLimit, looksLikeToolRequest } from './opencode-chat-final';
 import { boundToolOutput } from './opencode-tool-output';
 import { parseDsmlToolCalls, type ToolCall } from './opencode-dsml';
 
@@ -16,6 +17,7 @@ export async function chatWithTools(options: {
   prompt: string;
   signal: AbortSignal;
   tools: ProviderTool[];
+  prompts?: PromptSnapshot;
   maxToolCalls?: number;
   maxToolOutputChars?: number;
   maxOutputChars?: number;
@@ -26,7 +28,8 @@ export async function chatWithTools(options: {
         {
           role: 'system',
           content:
-            'You are executing a workflow step. Use the provided function tools to perform requested actions. Never pretend to browse or run commands. Do not write tool calls as prose or markup; call only the provided tools. If no available tool can do the task, explain the limitation without claiming it was completed.\n\nTools granted to this step:\n' +
+            promptText('agentTools', options.prompts) +
+            '\n\nTools granted to this step:\n' +
             options.tools.map((tool) => `${tool.name}: ${tool.description}`).join('\n'),
         },
         { role: 'user', content: options.prompt },
@@ -50,8 +53,9 @@ export async function chatWithTools(options: {
     }
     const response = await options.request(options.url, {
       method: 'POST',
+      redirect: 'error',
       headers: {
-        authorization: 'Bearer ' + options.apiKey,
+        ...(options.apiKey && { authorization: 'Bearer ' + options.apiKey }),
         'content-type': 'application/json',
       },
       body: JSON.stringify(body),
@@ -167,10 +171,6 @@ export async function chatWithTools(options: {
 
 function boundedLimit(value: number | undefined, fallback: number) {
   return Math.max(4000, Math.min(128000, Math.floor(value ?? fallback)));
-}
-
-function looksLikeToolRequest(value: string) {
-  return /<｜DSML｜|<\|tool_call\|>|\bto=(?:Bash|functions\.)/i.test(value);
 }
 
 function parse(value: string): ChatResponse | undefined {

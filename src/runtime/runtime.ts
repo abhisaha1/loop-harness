@@ -1,3 +1,4 @@
+import type { openPromptStore } from '../settings/prompt-store';
 import type { Workflow } from '../../packages/shared/index';
 import type { openArtifacts } from '../artifacts';
 import type { openRunHistory } from '../run-history';
@@ -34,7 +35,10 @@ export function createRuntime(
     handoffs?: ReturnType<typeof openHandoffs>;
     memory?: ReturnType<typeof openMemory>;
     capabilities?: CapabilityRegistry;
-    secretNames?: string[];
+    secretNames?: string[] | (() => string[]);
+    canUseProvider?: (id: 'codex' | 'opencode') => boolean;
+    prompts?: ReturnType<typeof openPromptStore>;
+    reviewProvider?: Provider;
   } = {},
 ) {
   const actions = createActions(artifacts, options.collect, options.newsroom);
@@ -60,6 +64,9 @@ export function createRuntime(
         queue.transition(claim.id, claim.lease, 'blocked');
         return;
       }
+      const prompts = options.prompts?.snapshot(
+        details.cursor ? (details.cursor.promptRevision ?? 0) : undefined,
+      );
       active = executeClaim(
         claim,
         graph,
@@ -74,6 +81,7 @@ export function createRuntime(
         options.memory,
         artifacts,
         options.capabilities,
+        prompts,
       )
         .catch(() => {
           queue.transition(claim.id, claim.lease, 'blocked');
@@ -88,7 +96,7 @@ export function createRuntime(
           )
             return;
           try {
-            const experiment = options.evolution.forRun(graph);
+            const experiment = options.evolution.forRun(graph, prompts);
             if (!experiment) return;
             const mayContinue = () => !closed && !queue.runtime.state(graph.id)?.paused;
             const learning = options.memory?.latest(graph.id);
@@ -135,7 +143,8 @@ export function createRuntime(
     artifacts,
     memory: options.memory,
     evolution: options.evolution,
-    provider: options.providers?.opencode,
+    provider: options.reviewProvider ?? options.providers?.opencode,
+    snapshot: options.prompts?.snapshot,
     busy: () => Boolean(active) || closed,
     reserve(work) {
       active = work

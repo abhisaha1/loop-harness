@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useWorkspace } from './workspace/use-workspace';
 import { Sidebar } from './workspace/sidebar';
@@ -7,15 +8,30 @@ import { StepEditor } from './workspace/inspector';
 import { ActivityPanel } from './workspace/activity';
 import { CreateDialog } from './workspace/create-dialog';
 import { SkillsDialog } from './workspace/skills-dialog';
-import { ProviderSettingsDialog } from './workspace/provider-settings-dialog';
+import { useSettingsNavigation } from './workspace/settings/navigation';
 import '@fontsource-variable/geist';
 import '@xyflow/react/dist/style.css';
 import './workspace.css';
+const SettingsPage = lazy(() => import('./workspace/settings/page'));
+
 function App() {
-  const state = useWorkspace();
+  const settings = useSettingsNavigation();
+  const state = useWorkspace(settings.open);
+  if (settings.open)
+    return (
+      <Suspense
+        fallback={
+          <p role="status" className="p-5 text-sm text-muted">
+            Loading Settings…
+          </p>
+        }
+      >
+        <SettingsPage close={settings.close} />
+      </Suspense>
+    );
   return (
     <div className="flex h-dvh overflow-hidden bg-background text-foreground">
-      <Sidebar {...state} />
+      <Sidebar {...state} showSettings={settings.show} />
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <WorkspaceHeader {...state} />
         <div className="flex min-h-0 min-w-0 flex-1">
@@ -30,10 +46,6 @@ function App() {
         close={() => state.setSkillsOpen(false)}
         skills={state.skills}
         refresh={state.refreshSkills}
-      />
-      <ProviderSettingsDialog
-        open={state.providerSettingsOpen}
-        close={() => state.setProviderSettingsOpen(false)}
       />
     </div>
   );

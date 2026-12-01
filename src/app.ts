@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { openVersions } from './versions';
 import { registerWorkflowRoutes } from './routes/workflows';
@@ -10,8 +10,8 @@ import { authMiddleware, loadAuthToken, loadHermesReadAccess, verifySession } fr
 import { registerSessionRoutes } from './session';
 import { registerPlanRoutes } from './routes/plan';
 import { cliProvider, resolveAgentProvider, type Provider } from './providers';
-import { openCodeProvider, type OpenCodeProvider } from './opencode-provider';
-import { openProviderSettings } from './provider-settings';
+import type { OpenCodeProvider } from './opencode-provider';
+import type { openProviderSettings } from './provider-settings';
 import { registerProviderSettingsRoutes } from './routes/provider-settings';
 import { openArtifacts } from './artifacts';
 import { openScheduler } from './scheduler';
@@ -26,13 +26,12 @@ import { openHandoffs } from './handoffs';
 import { openMemory } from './memory';
 import { configureEvolution } from './evolution-config';
 import { registerObservabilityRoutes } from './routes/observability';
-import { createCapabilityRegistry } from './executor/registry';
-import { browserTool } from './executor/browser';
 import { registerExecutorRoutes } from './routes/executor';
 import { createWorkerClient } from './executor/worker-client';
-import { scriptTools } from './executor/scripts';
-import { readFileSync } from 'node:fs';
 import type { AgentProvider } from './planner';
+import { openInstanceSettings } from './settings/instance';
+import { configureExecutor } from './settings/executor';
+import { registerSettingsRoutes } from './routes/settings';
 
 export function createApp(
   store: ReturnType<typeof openVersions>,
@@ -50,28 +49,44 @@ export function createApp(
   openCode?: OpenCodeProvider,
   providerSettings?: ReturnType<typeof openProviderSettings>,
   executorCapabilities = capabilities,
-  agentProvider: AgentProvider = 'mock',
+  agentProvider: AgentProvider | (() => AgentProvider) = 'mock',
   executorWorker?: ReturnType<typeof createWorkerClient>,
+  settings?: ReturnType<typeof openInstanceSettings>,
 ) {
   const app = new Hono();
   app.get('/api/health', (c) => c.json({ status: 'ok' }));
   registerSessionRoutes(app, token);
-  app.get('/', async (c, next) => {
+  const requireSession: MiddlewareHandler = async (c, next) => {
     if (token && !verifySession(token, getCookie(c, 'loop_session') ?? '')) {
       return c.redirect('/login');
     }
     await next();
-  });
+  };
+  app.get('/', requireSession);
+  app.get('/settings', requireSession);
   if (hermes && (!token || token === hermes.token))
     throw Error('Hermes requires a separate read-only token');
   app.use('/api/*', authMiddleware(token, hermes));
-  registerPlanRoutes(app, planner, executorCapabilities, skills, agentProvider);
+  registerPlanRoutes(
+    app,
+    planner,
+    executorCapabilities,
+    skills,
+    agentProvider,
+    settings?.prompts.snapshot,
+  );
+  if (settings) registerSettingsRoutes(app, settings, Boolean(token));
   if (openCode && providerSettings) registerProviderSettingsRoutes(app, openCode, providerSettings);
   registerWorkflowRoutes(app, store, execution?.runtime);
   registerPreviewRoutes(app, store, history);
   registerRunRoutes(app, history);
   registerSkillRoutes(app, skills);
-  registerExecutorRoutes(app, executorCapabilities, token ? executorWorker : undefined);
+  registerExecutorRoutes(
+    app,
+    executorCapabilities,
+    token ? executorWorker : undefined,
+    settings && (() => settings.credentials.scripts().map(({ name }) => name)),
+  );
   registerObservabilityRoutes(app, execution, history, store.isArchived);
   registerNewsroomRoutes(app);
   if (execution) registerRuntimeRoutes(app, store, execution.runtime, execution.artifacts);
@@ -90,58 +105,32 @@ export const history = openRunHistory(databasePath);
 const token = loadAuthToken();
 const hermes = loadHermesReadAccess();
 const aiProvider = process.env.LOOP_AI_PROVIDER ?? '';
-const agentProvider = resolveAgentProvider(process.env.LOOP_EXEC_PROVIDER ?? aiProvider);
-const providerSettings = openProviderSettings(databasePath);
-const opencode = openCodeProvider({
-  apiKey: process.env.OPENCODE_API_KEY ?? '',
-  model: providerSettings.getModel(),
-  baseUrl: process.env.LOOP_OPENCODE_BASE_URL,
-});
-const browserCdp = process.env.LOOP_AGENT_BROWSER_CDP ?? '';
-const browserConfigured =
-  /^[0-9]{1,5}$/.test(browserCdp) && Number(browserCdp) > 0 && Number(browserCdp) <= 65535;
-const secretPrefix = 'LOOP_EXECUTOR_SECRET_';
-const secretValues = Object.fromEntries(
-  Object.entries(process.env)
-    .filter(([name, value]) => name.startsWith(secretPrefix) && Boolean(value))
-    .map(([name, value]) => [name.slice(secretPrefix.length), value ?? ''])
-    .filter(([name]) => /^[A-Z][A-Z0-9_]{0,63}$/.test(name)),
-);
-const executorToken = process.env.LOOP_EXECUTOR_TOKEN_FILE
-  ? readFileSync(process.env.LOOP_EXECUTOR_TOKEN_FILE, 'utf8').trim()
-  : '';
-const executorUrl = process.env.LOOP_EXECUTOR_URL ?? '';
-const worker =
-  executorUrl && executorToken ? createWorkerClient(executorUrl, executorToken) : undefined;
-export const capabilities = createCapabilityRegistry([
-  {
-    id: 'browser',
-    name: 'Interactive browser',
-    description: 'Control a separate pinned tab in the shared CDP browser.',
-    tools: ['Bash'],
-    available: browserConfigured,
-    createTools: (context) => [
-      browserTool({
-        cdpPort: browserCdp,
-        workflowId: context.workflowId,
-        runId: context.runId,
-        onEvent: context.onEvent,
-      }),
-    ],
+export const instanceSettings = openInstanceSettings(databasePath);
+const { prompts, providers, connections, credentials, legacy: providerSettings } = instanceSettings;
+const opencode = providers.live('execution');
+const planningProvider = providers.live('planner');
+const legacyOpenCode = providers.live();
+const codex = cliProvider(true);
+const execDefault = process.env.LOOP_EXEC_PROVIDER ?? aiProvider;
+const plannerDefault = process.env.LOOP_PLANNER ?? aiProvider;
+function executionProvider() {
+  if (connections.assigned('execution')) return 'opencode';
+  return resolveAgentProvider(execDefault || (providers.available('execution') ? 'opencode' : ''));
+}
+const planner: Provider = {
+  async run(...args) {
+    if (
+      connections.assigned('planner') ||
+      plannerDefault === 'opencode' ||
+      (!plannerDefault && providers.available('planner'))
+    )
+      return planningProvider.run(...args);
+    if (plannerDefault === 'codex') return codex.run(...args);
+    return { status: 'blocked', summary: 'Planning provider not configured' };
   },
-  {
-    id: 'scripts',
-    name: 'Scripts and workspace',
-    description:
-      'Read and write workflow files, install project packages, and run commands in a locked-down worker.',
-    tools: ['workspace_list', 'workspace_read', 'workspace_write', 'run_command'],
-    available: Boolean(worker),
-    createTools: (context) => {
-      if (!worker) throw Error('Script worker is not configured.');
-      return scriptTools({ worker, context, secretValues });
-    },
-  },
-]);
+};
+const { worker, registry: executorCapabilities } = configureExecutor(credentials);
+export const capabilities = executorCapabilities;
 function configureRuntime() {
   const root = process.env.LOOP_ARTIFACT_DIR;
   const googleDirectory = process.env.LOOP_GOOGLE_CREDENTIALS;
@@ -160,20 +149,27 @@ function configureRuntime() {
   const handoffs = openHandoffs(databasePath);
   const memory = openMemory(databasePath);
   const runtime = createRuntime(store, history, openScheduler(databasePath), artifacts, {
-    evolution: configureEvolution(process.env, databasePath, opencode),
+    evolution: configureEvolution(
+      process.env,
+      databasePath,
+      opencode,
+      (model) => providers.forRole('execution', model),
+      prompts.revision,
+      () => providers.available('execution') && providers.available('judge'),
+      (model) => providers.forRole('judge', model),
+    ),
     collect,
     newsroom,
     skills,
     handoffs,
     memory,
-    providers:
-      agentProvider === 'opencode'
-        ? { opencode }
-        : agentProvider === 'codex'
-          ? { codex: cliProvider(true) }
-          : {},
+    providers: { opencode, ...(execDefault === 'codex' && { codex }) },
+    canUseProvider: (id) =>
+      id === 'codex' ? execDefault === 'codex' : executionProvider() === 'opencode',
+    prompts,
+    reviewProvider: providers.live('judge'),
     capabilities,
-    secretNames: Object.keys(secretValues),
+    secretNames: () => credentials.scripts().map(({ name }) => name),
   });
   return { artifacts, handoffs, memory, runtime };
 }
@@ -182,17 +178,14 @@ export const app = createApp(
   store,
   history,
   token,
-  (process.env.LOOP_PLANNER ?? aiProvider) === 'opencode'
-    ? opencode
-    : (process.env.LOOP_PLANNER ?? aiProvider) === 'codex'
-      ? cliProvider(true)
-      : undefined,
+  planner,
   execution,
   hermes,
   skills,
-  opencode,
+  legacyOpenCode,
   providerSettings,
   capabilities,
-  agentProvider,
+  executionProvider,
   worker,
+  instanceSettings,
 );

@@ -1,3 +1,4 @@
+import type { PromptSnapshot } from './settings/prompts';
 import { workflow, type Workflow } from '../packages/shared/index';
 import type { z } from 'zod';
 import { node } from '../packages/shared/nodes';
@@ -7,6 +8,7 @@ import { skillToolBlocker } from './skill-tools';
 import { agentArtifactInstructions, runAgentOutput } from './agent-artifact';
 import { composeAgentPrompt } from './agent-prompt';
 export type Cursor = {
+  promptRevision?: number;
   version: string;
   nodeId: string;
   summary: string;
@@ -44,6 +46,7 @@ export async function step(
   cursor: Cursor,
   options: {
     now: number;
+    prompts?: PromptSnapshot;
     signal: AbortSignal;
     action?: (node: ActionNode, cursor: Cursor) => Promise<ActionResult>;
     providers?: Partial<Record<'mock' | 'codex' | 'opencode', Provider>>;
@@ -135,6 +138,7 @@ export async function step(
     const { result, artifact } = await runAgentOutput({
       agent: n,
       prompt,
+      prompts: options.prompts,
       provider,
       signal: options.signal,
       tools,

@@ -15,6 +15,12 @@ if [ -n "${LOOP_EXECUTOR_TOKEN_FILE:-}" ]; then
   export LOOP_EXECUTOR_TOKEN_FILE=/run/loop-harness/executor-token
 fi
 
+if [ -n "${LOOP_SETTINGS_KEY_FILE:-}" ]; then
+  install -d -o root -g loop -m 0750 /run/loop-harness
+  install -o root -g loop -m 0440 "$LOOP_SETTINGS_KEY_FILE" /run/loop-harness/settings-key
+  export LOOP_SETTINGS_KEY_FILE=/run/loop-harness/settings-key
+fi
+
 if [ -n "${LOOP_GOOGLE_CREDENTIALS:-}" ]; then
   install -d -o root -g loop -m 0750 /run/loop-harness /run/loop-harness/google
   for service in adsense search-console; do

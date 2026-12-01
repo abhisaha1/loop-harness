@@ -7,6 +7,7 @@ export function registerExecutorRoutes(
   app: Hono,
   registry: CapabilityRegistry,
   worker?: ReturnType<typeof createWorkerClient>,
+  secretNames?: () => string[],
 ) {
   app.get('/api/executor/runtimes', async (c) => {
     if (!worker) return c.json({ error: 'Script executor is unavailable.' }, 503);
@@ -42,6 +43,7 @@ export function registerExecutorRoutes(
   });
   app.get('/api/executor/capabilities', (c) => c.json(registry.list()));
   app.get('/api/executor/secrets', (c) => {
+    if (secretNames) return c.json(secretNames());
     const prefix = 'LOOP_EXECUTOR_SECRET_';
     const names = Object.keys(process.env)
       .filter((name) => name.startsWith(prefix) && process.env[name])

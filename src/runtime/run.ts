@@ -1,3 +1,4 @@
+import type { PromptSnapshot } from '../settings/prompts';
 import { agentArtifactContext } from '../agent-artifact';
 import type { Workflow } from '../../packages/shared/index';
 import { start, step, type Cursor } from '../engine';
@@ -30,8 +31,10 @@ export async function executeClaim(
   memory?: ReturnType<typeof openMemory>,
   artifacts?: ReturnType<typeof openArtifacts>,
   capabilities?: CapabilityRegistry,
+  prompts?: PromptSnapshot,
 ) {
   let cursor = storedCursor ?? start(graph, version);
+  if (prompts) cursor = { ...cursor, promptRevision: prompts.revision };
   let loop: LoopState = cursor.loop ?? initialLoop();
   const previous = history.get(claim.id);
   const nextAt = queue.runtime.state(graph.id)?.nextAt ?? null;
@@ -45,6 +48,7 @@ export async function executeClaim(
     try {
       const result = await step(graph, version, cursor, {
         now: Date.now(),
+        prompts,
         signal,
         providers,
         action,

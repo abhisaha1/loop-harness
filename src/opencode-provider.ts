@@ -16,6 +16,8 @@ export function openCodeProvider(options: {
   model: string;
   baseUrl?: string;
   request?: typeof fetch;
+  requiresKey?: boolean;
+  openCodeCatalog?: boolean;
 }): OpenCodeProvider {
   const request = options.request ?? fetch;
   let model = options.model.trim();
@@ -28,9 +30,21 @@ export function openCodeProvider(options: {
     setModel(next) {
       model = validateModel(next);
     },
-    models: () => getOpenCodeModels(options.apiKey, modelListEndpoint, request),
+    models: () => {
+      const builtinCatalog =
+        options.openCodeCatalog ?? baseUrl === endpoint.replace('/chat/completions', '');
+      return getOpenCodeModels(
+        options.apiKey,
+        builtinCatalog ? modelListEndpoint : baseUrl + '/models',
+        request,
+        {
+          requiresKey: options.requiresKey,
+          allModels: !builtinCatalog,
+        },
+      );
+    },
     async run(prompt, signal, tools: ProviderTool[] = [], runOptions): Promise<ProviderResult> {
-      if (!options.apiKey)
+      if (!options.apiKey && options.requiresKey !== false)
         return { status: 'blocked', summary: 'OpenCode API key is missing. Set OPENCODE_API_KEY.' };
       if (!model)
         return {
@@ -38,7 +52,7 @@ export function openCodeProvider(options: {
           summary: 'Choose an OpenCode model in AI Settings before running this step.',
         };
       try {
-        return await chatWithTools({
+        const result = await chatWithTools({
           request,
           url: baseUrl + '/chat/completions',
           apiKey: options.apiKey,
@@ -46,11 +60,20 @@ export function openCodeProvider(options: {
           prompt,
           signal,
           tools,
+          prompts: runOptions?.prompts,
           maxToolCalls: runOptions?.maxToolCalls,
           maxToolOutputChars: runOptions?.maxToolOutputChars,
           maxOutputChars: runOptions?.maxOutputChars,
-          failure: httpFailure,
+          failure: (status, body, model) =>
+            httpFailure(status, redactKey(body, options.apiKey), model),
         });
+        return {
+          ...result,
+          summary: redactKey(result.summary, options.apiKey),
+          ...(result.oversizedOutput !== undefined && {
+            oversizedOutput: redactKey(result.oversizedOutput, options.apiKey),
+          }),
+        };
       } catch (error) {
         if (signal.aborted)
           return {
@@ -59,7 +82,9 @@ export function openCodeProvider(options: {
           };
         return {
           status: 'failed',
-          summary: 'OpenCode inference request failed: ' + safeDetail(errorMessage(error)),
+          summary:
+            'OpenCode inference request failed: ' +
+            safeDetail(redactKey(errorMessage(error), options.apiKey)),
         };
       }
     },
@@ -153,4 +178,8 @@ function safeDetail(message: string) {
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted email]')
     .replace(/\s+/g, ' ')
     .slice(0, 300);
+}
+
+function redactKey(text: string, key: string) {
+  return key ? text.split(key).join('[redacted credential]') : text;
 }

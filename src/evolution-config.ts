@@ -1,3 +1,5 @@
+import type { PromptSnapshot } from './settings/prompts';
+import type { Provider } from './providers';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { Workflow } from '../packages/shared/index';
@@ -58,6 +60,9 @@ export function configureEvolution(
       model,
       baseUrl: env.LOOP_OPENCODE_BASE_URL,
     }),
+  currentPromptRevision?: () => number,
+  credentialsAvailable?: () => boolean,
+  evaluatorProvider?: (model: string) => Provider,
 ) {
   const db = new DatabaseSync(databasePath);
   const history = openEvolutionHistory(databasePath);
@@ -71,7 +76,7 @@ export function configureEvolution(
     rubric: env.LOOP_EVOLUTION_RUBRIC,
     judgeModel: env.LOOP_EVOLUTION_JUDGE_MODEL,
   });
-  const apiKey = env.OPENCODE_API_KEY ?? '';
+  const hasCredentials = credentialsAvailable ?? (() => Boolean(env.OPENCODE_API_KEY));
 
   function read(graph: Workflow): Settings {
     const row = db
@@ -88,7 +93,7 @@ export function configureEvolution(
       return {
         settings: read(graph),
         supported: supported(graph),
-        available: Boolean(apiKey && executor.getModel()),
+        available: Boolean(hasCredentials() && executor.getModel()),
         currentModel: executor.getModel(),
       };
     },
@@ -99,7 +104,7 @@ export function configureEvolution(
       if (settings.judgeModel) validateModel(settings.judgeModel);
       if (settings.enabled && !supported(graph))
         throw Error('Activate a text-only OpenCode workflow before enabling evolution.');
-      if (settings.enabled && (!apiKey || !executor.getModel()))
+      if (settings.enabled && (!hasCredentials() || !executor.getModel()))
         throw Error('Configure an OpenCode key and select a model in AI Settings.');
       db.prepare(
         `INSERT INTO workflow_evolution_settings VALUES(?,?)
@@ -107,24 +112,27 @@ export function configureEvolution(
       ).run(graph.id, JSON.stringify(settings));
       return settings;
     },
-    forRun(graph: Workflow): RuntimeEvolution | undefined {
+    forRun(graph: Workflow, prompts?: PromptSnapshot): RuntimeEvolution | undefined {
       const settings = read(graph);
       const model = executor.getModel();
-      if (!settings.enabled || !supported(graph) || !apiKey || !model) return;
+      if (!settings.enabled || !supported(graph) || !hasCredentials() || !model) return;
       const writer = provider(model);
-      const judge = provider(settings.judgeModel || model);
-      const evaluate = createEvolutionEvaluator(writer, judge, settings.rubric);
+      const judge =
+        evaluatorProvider?.(settings.judgeModel) ?? provider(settings.judgeModel || model);
+      const evaluate = createEvolutionEvaluator(writer, judge, settings.rubric, prompts);
       const snapshot = JSON.stringify(settings);
       return {
         workflowId: graph.id,
         fixture: settings.fixture,
         minimumImprovement: 5,
         history,
-        propose: createEvolutionProposer(writer),
-        validateLearning: createLearningValidator(judge),
+        propose: createEvolutionProposer(writer, prompts),
+        validateLearning: createLearningValidator(judge, prompts),
         evaluate,
         replay: evaluate.replay,
-        isCurrent: () => JSON.stringify(read(graph)) === snapshot,
+        isCurrent: () =>
+          JSON.stringify(read(graph)) === snapshot &&
+          (!prompts || !currentPromptRevision || currentPromptRevision() === prompts.revision),
       };
     },
     close() {
