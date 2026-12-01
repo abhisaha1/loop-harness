@@ -41,7 +41,8 @@ test('repairs malformed artifact JSON once without repeating tool actions and fo
     providers: { opencode: { run } },
     toolsForAgent: () => [tool],
     saveAgentOutput: save,
-    readArtifacts: () => [{ name: 'evidence.json', content: save.mock.calls[0][2].toString() }],
+    readArtifacts: (ids: string[]) =>
+      ids.map(() => ({ name: 'evidence.json', content: save.mock.calls[0][2].toString() })),
   };
   const result = await step(graph, 'v1', start(graph, 'v1'), options);
   expect(result.state).toBe('ready');
