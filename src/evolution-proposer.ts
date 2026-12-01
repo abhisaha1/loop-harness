@@ -1,6 +1,6 @@
 import { mutationProposal, type Workflow } from '../packages/shared/index';
 import type { Provider } from './providers';
-import { jsonArtifactBytes } from './json-artifact';
+import { EvolutionFailure, readEvolutionResponse } from './evolution-response';
 
 export const optimizerPrompt = `You are a workflow optimization agent.
 Improve the fixed workflow goal and metric through measurable incremental changes.
@@ -38,23 +38,20 @@ export function createEvolutionProposer(provider: Provider) {
     signal = AbortSignal.timeout(120_000),
   ) => {
     const result = await provider.run(buildOptimizerPrompt(graph, version, evidence), signal);
-    if (signal.aborted || result.status !== 'success')
-      throw new Error('Optimizer did not complete');
-    const proposal = mutationProposal.parse(
-      JSON.parse(jsonArtifactBytes(result.summary).toString('utf8')),
-    );
-    if (proposal.baseVersion !== version) throw new Error('Stale optimizer proposal');
+    const proposal = readEvolutionResponse(result, mutationProposal, 'The optimizer');
+    if (proposal.baseVersion !== version)
+      throw new EvolutionFailure('The optimizer used a stale workflow version.');
     const allowed = new Set(
       graph.nodes.flatMap((node) => (node.type === 'agent' ? [node.provider] : [])),
     );
     for (const node of proposal.nodes) {
       if (node.type === 'agent' && !allowed.has(node.provider))
-        throw new Error('Optimizer introduced an unauthorized provider');
+        throw new EvolutionFailure('Optimizer introduced an unauthorized provider');
       if (
         node.type === 'agent' &&
         (node.skill || node.artifactName || node.capabilities?.length || node.secrets?.length)
       )
-        throw new Error(
+        throw new EvolutionFailure(
           'Optimizer experiments must run without skills, tools, secrets or artifacts',
         );
     }

@@ -44,12 +44,20 @@ test('starts real workflow evolution from saved controls and promotes after a su
         nodes: [{ ...graph.nodes[0], instructions: 'Improved' }],
         edges: graph.edges,
       });
-    } else if (input.startsWith('Check whether the completed run outputs')) {
+    } else if (input.startsWith('Check whether either the completed run')) {
       expect(input).toContain('The summary omits the fix count.');
+      const evidence = JSON.parse(input.slice(input.indexOf('\n') + 1));
+      expect(evidence.outputs).toEqual([{ step: 'agent', output: 'Several fixes shipped.' }]);
+      expect(evidence.replay).toEqual({
+        input: 'Atlas shipped 12 fixes.',
+        outputs: [{ step: 'agent', output: 'Atlas shipped several fixes.' }],
+      });
+
       summary = JSON.stringify({
         supported: true,
+        source: 'fixture_replay',
         step: 'agent',
-        quote: 'Several fixes shipped.',
+        quote: 'Atlas shipped several fixes.',
         reason: 'The output lacks the exact count.',
       });
     } else if (body.model === 'judge-model') {
@@ -58,8 +66,11 @@ test('starts real workflow evolution from saved controls and promotes after a su
         passed: true,
       });
     } else if (input.startsWith('Improved')) {
-      expect(input).toContain('Example fixture');
+      expect(input).toContain('Atlas shipped 12 fixes.');
       summary = 'Improved output';
+    } else if (input.startsWith('Original')) {
+      expect(input).toContain('Atlas shipped 12 fixes.');
+      summary = 'Atlas shipped several fixes.';
     }
     return Response.json({ choices: [{ message: { content: summary } }] });
   });
@@ -85,7 +96,7 @@ test('starts real workflow evolution from saved controls and promotes after a su
     expect(controls.forRun(graph)).toBeUndefined();
     const settings = {
       enabled: true,
-      fixture: 'Example fixture',
+      fixture: 'Atlas shipped 12 fixes.',
       rubric: 'Reward improved output',
       judgeModel: 'judge-model',
     };
@@ -93,6 +104,12 @@ test('starts real workflow evolution from saved controls and promotes after a su
       (await app.request(route, { method: 'PUT', body: JSON.stringify(settings) })).status,
     ).toBe(400);
     const learningId = memory.add(graph.id, 'manual', 'The summary omits the fix count.');
+    controls.history.record({
+      workflow: graph.id,
+      version,
+      decision: 'learning_unverified',
+      experiment: { evidence: { learningId, runId: 'old-run' } },
+    });
     const saved = await app.request(route, { method: 'PUT', body: JSON.stringify(settings) });
     expect(saved.status).toBe(200);
     expect((await app.request(base + '/run', { method: 'POST' })).status).toBe(202);
@@ -104,7 +121,9 @@ test('starts real workflow evolution from saved controls and promotes after a su
     expect(receipt.evidence).toMatchObject({
       learningId,
       step: 'agent',
-      quote: 'Several fixes shipped.',
+      source: 'fixture_replay',
+      fixtureChecked: true,
+      quote: 'Atlas shipped several fixes.',
     });
     expect(request).toHaveBeenCalledTimes(6);
     const config = controls.forRun(graph);

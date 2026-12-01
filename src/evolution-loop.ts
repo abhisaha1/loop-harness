@@ -10,7 +10,15 @@ type Options = {
   propose: (graph: Workflow, version: string, fixture: string) => Promise<unknown>;
   validate: (graph: Workflow) => void;
   record: (event: EvolutionEvent) => void;
-  evidence?: { learningId: string; runId: string; step: string; quote: string; reason: string };
+  evidence?: {
+    learningId: string;
+    runId: string;
+    source: string;
+    fixtureChecked: boolean;
+    step: string;
+    quote: string;
+    reason: string;
+  };
   minimumImprovement: number;
   atomic?: boolean;
 };

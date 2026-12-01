@@ -16,10 +16,13 @@ function scores(payload: string) {
       before?: { score: number; passed: boolean };
       after?: { score: number; passed: boolean };
       reason?: string;
+      phase?: string;
+      runId?: string;
       evidence?: {
         learningId: string;
         runId: string;
         step?: string;
+        source?: 'run' | 'fixture_replay';
         quote?: string;
         reason?: string;
       };
@@ -102,12 +105,19 @@ export function EvolutionPanel({ workflowId, version }: { workflowId: string; ve
                 <div className="text-muted">
                   Learning {result.evidence.learningId.slice(0, 8)} · Run{' '}
                   {result.evidence.runId.slice(0, 8)}
+                  {result.evidence.source === 'fixture_replay' ? ' · Fixture replay' : ''}
                   {result.evidence.step ? ' · ' + result.evidence.step : ''}
                   {result.evidence.quote && (
                     <blockquote className="mt-1 border-l border-border pl-2">
                       {result.evidence.quote}
                     </blockquote>
                   )}
+                </div>
+              )}
+              {result?.phase && (
+                <div>
+                  {result.phase}
+                  {result.runId ? ' · Run ' + result.runId.slice(0, 8) : ''}
                 </div>
               )}
               {result?.reason && <div>{result.reason.replaceAll('_', ' ')}</div>}
