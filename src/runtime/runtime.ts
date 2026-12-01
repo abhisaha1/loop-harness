@@ -12,7 +12,8 @@ import type { Newsroom } from '../connectors/newsroom';
 import { createActions } from './actions';
 import { executeClaim } from './run';
 import { workflowValidator } from './validate';
-import { evolveCompletedRun, type RuntimeEvolution } from './evolution';
+import { evolveCompletedRun } from './evolution';
+import type { EvolutionControls } from '../evolution-config';
 import type { CapabilityRegistry } from '../executor/registry';
 
 export function createRuntime(
@@ -21,7 +22,7 @@ export function createRuntime(
   queue: ReturnType<typeof openScheduler>,
   artifacts: ReturnType<typeof openArtifacts>,
   options: {
-    evolution?: RuntimeEvolution;
+    evolution?: EvolutionControls;
     providers?: Partial<Record<'mock' | 'codex' | 'opencode', Provider>>;
     collect?: ReturnType<typeof createGoogleCollector>;
     newsroom?: Newsroom;
@@ -96,10 +97,12 @@ export function createRuntime(
             history.get(claim.id)?.state !== 'succeeded'
           )
             return;
-          const mayContinue = () => !closed && !queue.runtime.state(graph.id)?.paused;
           try {
+            const experiment = options.evolution.forRun(graph);
+            if (!experiment) return;
+            const mayContinue = () => !closed && !queue.runtime.state(graph.id)?.paused;
             await evolveCompletedRun(
-              options.evolution,
+              experiment,
               versions,
               graph,
               details.version,
@@ -132,6 +135,7 @@ export function createRuntime(
   timer.unref();
   return {
     evolutionHistory: (id: string) => options.evolution?.history.list(id) ?? [],
+    evolutionControls: options.evolution,
     capabilities: actions.capabilities,
     validate,
     enqueue,
@@ -164,7 +168,7 @@ export function createRuntime(
       closed = true;
       clearInterval(timer);
       await active;
-      options.evolution?.history.close();
+      options.evolution?.close();
       queue.close();
       artifacts.close();
       options.handoffs?.close();

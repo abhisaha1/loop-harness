@@ -17,6 +17,7 @@ export type RuntimeEvolution = {
     signal: AbortSignal,
   ) => Promise<unknown>;
   history: ReturnType<typeof openEvolutionHistory>;
+  isCurrent: () => boolean;
 };
 
 export async function evolveCompletedRun(
@@ -32,13 +33,14 @@ export async function evolveCompletedRun(
     versions.head(graph.id) !== version ||
     graph.schedule.type === 'continuous' ||
     !isTextOnlyExperiment(graph) ||
-    !mayContinue()
+    !mayContinue() ||
+    !config.isCurrent()
   )
     return;
   const signal = AbortSignal.timeout(180_000);
   function checkBoundary() {
     signal.throwIfAborted();
-    if (!mayContinue() || versions.head(graph.id) !== version)
+    if (!mayContinue() || !config.isCurrent() || versions.head(graph.id) !== version)
       throw Error('Workflow changed during evaluation');
   }
   try {

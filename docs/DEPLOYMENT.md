@@ -175,8 +175,10 @@ using its bearer token. The token grants no login or dispatch permissions.
 
 ## Optional workflow evolution
 
-Evolution is disabled unless `LOOP_EVOLUTION_WORKFLOW` names a workflow. For Compose,
-set the following in the harness environment file selected by `LOOP_EXECUTOR_ENV_FILE`.
+Evolution starts disabled. In the workflow canvas, expand **Evolution**, open
+**Configure evolution**, and choose **Enable and run**. Settings are saved per workflow.
+The optional judge model defaults to the current OpenCode model. Existing deployments
+can continue to use the following environment settings as defaults for one workflow.
 
 - `LOOP_EVOLUTION_WORKFLOW` is the workflow ID.
 - `LOOP_EVOLUTION_FIXTURE` is the fixed representative input, up to 3,800 characters.
