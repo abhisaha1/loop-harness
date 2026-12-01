@@ -100,10 +100,19 @@ export async function chatWithTools(options: {
       Array.isArray(message.tool_calls) ? message : { role: 'assistant', tool_calls: toolCalls },
     );
     for (const call of toolCalls) {
+      const id = typeof call.id === 'string' ? call.id : '';
+      if (!id) return { status: 'failed', summary: 'OpenCode returned a tool call without an ID.' };
+      if (toolOutputChars >= maxToolOutputChars) {
+        messages.push({
+          role: 'tool',
+          tool_call_id: id,
+          content: 'Tool skipped: output budget exhausted.',
+        });
+        continue;
+      }
       calls++;
       const name = call.function?.name;
       const tool = typeof name === 'string' ? toolMap.get(name) : undefined;
-      const id = typeof call.id === 'string' ? call.id : '';
       if (!tool)
         return {
           status: 'blocked',
@@ -111,7 +120,6 @@ export async function chatWithTools(options: {
             'OpenCode requested an executor tool that is not granted to this step: ' +
             String(name ?? 'unknown').slice(0, 80),
         };
-      if (!id) return { status: 'failed', summary: 'OpenCode returned a tool call without an ID.' };
       const rawArgs = String(call.function?.arguments ?? '');
       if (rawArgs.length > 8000)
         return { status: 'failed', summary: 'OpenCode returned tool arguments larger than 8 KB.' };
@@ -137,16 +145,20 @@ export async function chatWithTools(options: {
         label + status + metrics,
         tool.eventResult && errorMessage === undefined ? result.slice(0, 700) : undefined,
       );
-      if (bounded.error)
-        return {
-          status: 'failed',
-          summary: bounded.error,
-        };
       toolOutputChars = bounded.totalChars;
       messages.push({
         role: 'tool',
         tool_call_id: id,
         content: bounded.content,
+      });
+    }
+    if (toolOutputChars >= maxToolOutputChars) {
+      return finalizeAtToolLimit({
+        ...options,
+        messages,
+        maxToolCalls,
+        maxOutputChars,
+        toolOutputLimit: maxToolOutputChars,
       });
     }
   }

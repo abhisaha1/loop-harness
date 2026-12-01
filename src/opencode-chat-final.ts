@@ -11,16 +11,21 @@ export async function finalizeAtToolLimit(options: {
   messages: Message[];
   signal: AbortSignal;
   maxToolCalls: number;
+  toolOutputLimit?: number;
   maxOutputChars: number;
   failure(status: number, body: string, model: string): ProviderResult;
 }): Promise<ProviderResult> {
+  if (options.signal.aborted) return { status: 'cancelled', summary: 'Agent run was cancelled.' };
+  const limit = options.toolOutputLimit
+    ? `tool-output budget of ${options.toolOutputLimit} characters`
+    : `tool-call budget of ${options.maxToolCalls}`;
   const messages = [
     ...options.messages,
     {
       role: 'user',
       content:
-        `The per-step tool-call budget of ${options.maxToolCalls} is exhausted. Do not call more tools. ` +
-        'Give your best final answer from the completed tool results, and clearly state any limits.',
+        `The per-step ${limit} is exhausted. Do not call more tools. ` +
+        'Finish using the completed tool results and preserve the original requested format. State any limits within that format.',
     },
   ];
   const response = await options.request(options.url, {
@@ -45,14 +50,15 @@ export async function finalizeAtToolLimit(options: {
     return {
       status: 'failed',
       summary:
-        `Agent used its ${options.maxToolCalls}-tool-call budget without producing a final answer. ` +
-        'Increase this Agent step’s tool-call limit or narrow its task, then rerun.',
+        `Agent reached its ${limit} without producing a final answer. ` +
+        'Adjust this Agent step’s budget or narrow its task, then rerun.',
     };
   if (answer.length > options.maxOutputChars)
     return {
       status: 'failed',
-      summary: `Agent final response exceeded its ${options.maxOutputChars}-character limit after using its tool-call budget. Increase the step output limit or reduce the requested output.`,
+      summary: `Agent final response exceeded its ${options.maxOutputChars}-character limit after reaching its ${limit}. Increase the step output limit or reduce the requested output.`,
     };
+  if (options.toolOutputLimit) return { status: 'success', summary: answer };
   return {
     status: 'success',
     summary: `Tool-call limit reached (${options.maxToolCalls}). Partial answer:\n${answer}`,
