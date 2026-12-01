@@ -1,3 +1,4 @@
+import { MissingRuntime } from './runtime-installer';
 import type { StepReceipt } from './run-api';
 
 type Props = {
@@ -20,6 +21,7 @@ export function StepHistory({ events, workflowId }: Props) {
         <article key={`${event.runId}-${index}`} className="border-b border-border pb-3">
           <div className="font-medium text-foreground">{event.state}</div>
           <p className="mt-1 whitespace-pre-wrap break-words text-muted">{event.summary}</p>
+          <MissingRuntime state={event.state} summary={event.summary} />
           {event.input !== undefined && (
             <details className="mt-2 rounded border border-border p-2">
               <summary className="cursor-pointer text-foreground">

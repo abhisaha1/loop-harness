@@ -1,6 +1,6 @@
 import { request } from 'node:http';
 
-export type WorkerRequest = {
+type WorkspaceRequest = {
   workflowId: string;
   operation: 'list' | 'read' | 'write' | 'run';
   path?: string;
@@ -10,6 +10,11 @@ export type WorkerRequest = {
   timeoutMs?: number;
   secrets?: Record<string, string>;
 };
+
+export type WorkerRequest =
+  | WorkspaceRequest
+  | { operation: 'runtimes' }
+  | { operation: 'install_runtime'; name: string; source: string; sha256: string };
 
 export function createWorkerClient(url: string, token: string) {
   const endpoint = new URL(url);

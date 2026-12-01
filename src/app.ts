@@ -10,8 +10,7 @@ import { authMiddleware, loadAuthToken, loadHermesReadAccess, verifySession } fr
 import { registerSessionRoutes } from './session';
 import { registerPlanRoutes } from './routes/plan';
 import { cliProvider, type Provider } from './providers';
-import { openCodeProvider } from './opencode-provider';
-import type { OpenCodeProvider } from './opencode-provider';
+import { openCodeProvider, type OpenCodeProvider } from './opencode-provider';
 import { openProviderSettings } from './provider-settings';
 import { registerProviderSettingsRoutes } from './routes/provider-settings';
 import { openArtifacts } from './artifacts';
@@ -51,6 +50,7 @@ export function createApp(
   providerSettings?: ReturnType<typeof openProviderSettings>,
   executorCapabilities = capabilities,
   agentProvider: AgentProvider = 'mock',
+  executorWorker?: ReturnType<typeof createWorkerClient>,
 ) {
   const app = new Hono();
   app.get('/api/health', (c) => c.json({ status: 'ok' }));
@@ -70,7 +70,7 @@ export function createApp(
   registerPreviewRoutes(app, store, history);
   registerRunRoutes(app, history);
   registerSkillRoutes(app, skills);
-  registerExecutorRoutes(app, executorCapabilities);
+  registerExecutorRoutes(app, executorCapabilities, token ? executorWorker : undefined);
   registerObservabilityRoutes(app, { handoffs: execution?.handoffs, memory: execution?.memory });
   registerNewsroomRoutes(app);
   if (execution) registerRuntimeRoutes(app, store, execution.runtime, execution.artifacts);
@@ -145,7 +145,6 @@ export const capabilities = createCapabilityRegistry([
     },
   },
 ]);
-const codex = (enabled: boolean) => cliProvider(enabled);
 function configureRuntime() {
   const root = process.env.LOOP_ARTIFACT_DIR;
   const googleDirectory = process.env.LOOP_GOOGLE_CREDENTIALS;
@@ -173,7 +172,7 @@ function configureRuntime() {
       (process.env.LOOP_EXEC_PROVIDER ?? aiProvider) === 'opencode'
         ? { opencode }
         : (process.env.LOOP_EXEC_PROVIDER ?? aiProvider) === 'codex'
-          ? { codex: codex(true) }
+          ? { codex: cliProvider(true) }
           : {},
     capabilities,
     secretNames: Object.keys(secretValues),
@@ -188,7 +187,7 @@ export const app = createApp(
   (process.env.LOOP_PLANNER ?? aiProvider) === 'opencode'
     ? opencode
     : (process.env.LOOP_PLANNER ?? aiProvider) === 'codex'
-      ? codex(true)
+      ? cliProvider(true)
       : undefined,
   execution,
   hermes,
@@ -197,4 +196,5 @@ export const app = createApp(
   providerSettings,
   capabilities,
   agentProvider,
+  worker,
 );

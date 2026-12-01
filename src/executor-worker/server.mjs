@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { installRuntime, listRuntimes } from './runtimes.mjs';
 import { runCommand } from './commands.mjs';
 import {
   initializeWorkspaceStore,
@@ -35,6 +36,9 @@ createServer((request, response) => {
 }).listen(port, '0.0.0.0', () => console.log('Isolated script worker is ready'));
 
 async function handle(input) {
+  if (input?.operation === 'runtimes')
+    return { architecture: process.arch, names: await listRuntimes() };
+  if (input?.operation === 'install_runtime') return installRuntime(input);
   const dir = await workspace(input?.workflowId);
   switch (input.operation) {
     case 'list':
